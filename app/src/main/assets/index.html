@@ -95,6 +95,45 @@
       background: linear-gradient(180deg, #06b6d4, #c026d3);
       border-radius: 999px;
     }
+    /* Compact lives badge: one heart + xN, vertically centered in the top HUD bar */
+    #hudLives {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 32px;
+      min-width: 58px;
+      padding: 0 8px;
+      border-radius: 8px;
+      background: rgba(244, 63, 94, 0.15);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      color: #fb7185;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      transition: opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+    #hudLives .lives-icon {
+      font-size: 13px;
+      line-height: 1;
+      display: inline-block;
+    }
+    #hudLives .lives-count {
+      font-family: Orbitron, Rajdhani, sans-serif;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      color: #fecdd3;
+    }
+    #hudLives.is-empty {
+      opacity: 0.45;
+      background: rgba(15, 23, 42, 0.7);
+      border-color: rgba(148, 163, 184, 0.35);
+      color: #94a3b8;
+    }
+    #hudLives.is-empty .lives-count {
+      color: #94a3b8;
+    }
   </style>
 </head>
 <body>
@@ -119,8 +158,8 @@
       </div>
 
       <div class="flex items-center gap-1.5">
-        <div id="hudLives" class="flex items-center gap-0.5 px-2 py-1 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-400 text-xs" title="Remaining Lives">
-          ❤️❤️❤️
+        <div id="hudLives" class="h-8 shrink-0" title="Remaining Lives" aria-label="Remaining lives: 3">
+          <span class="lives-icon" aria-hidden="true">❤️</span><span id="hudLivesCount" class="lives-count">×3</span>
         </div>
         <button id="shopBtn" type="button" class="p-2 rounded-lg bg-fuchsia-500/15 border border-fuchsia-400/50 text-fuchsia-200 hover:border-fuchsia-300 active:scale-95 transition" title="Booster Shop" aria-label="Booster Shop">
           <span class="text-base leading-none">🛒</span>
@@ -343,6 +382,7 @@
       const hudScore = document.getElementById('hudScore');
       const hudBest = document.getElementById('hudBest');
       const hudLives = document.getElementById('hudLives');
+      const hudLivesCount = document.getElementById('hudLivesCount');
       const stageThemeLabel = document.getElementById('stageThemeLabel');
       const speedIndicator = document.getElementById('speedIndicator');
 
@@ -2037,7 +2077,12 @@
         if (hudStage) hudStage.textContent = `${currentStage} / 1000`;
         if (hudScore) hudScore.textContent = score.toLocaleString();
         if (hudBest) hudBest.textContent = saveData.bestScore.toLocaleString();
-        if (hudLives) hudLives.textContent = '❤️'.repeat(Math.max(0, lives)) || '💔';
+        if (hudLives) {
+          const shownLives = Math.max(0, Math.floor(lives));
+          if (hudLivesCount) hudLivesCount.textContent = `×${shownLives}`;
+          hudLives.classList.toggle('is-empty', shownLives <= 0);
+          hudLives.setAttribute('aria-label', `Remaining lives: ${shownLives}`);
+        }
         if (stageThemeLabel) stageThemeLabel.textContent = getStageThemeName(currentStage);
         refreshPointLabels();
       }
