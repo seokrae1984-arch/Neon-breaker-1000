@@ -122,8 +122,27 @@ WebView용 스타일 몇 줄. 게임 로직은 손대지 않습니다.
 
 ## 6. 검증 상태
 
-- 이 프로젝트는 로컬에 JDK/Android SDK가 없는 환경에서 작성되었습니다. **실제 컴파일은 GitHub Actions의
-  첫 실행이 처음**입니다. 첫 실행 로그에서 오류가 나오면 그 메시지 기준으로 바로 수정하면 됩니다.
-- 미리 확인한 것: XML/JSON 구문, Gradle 래퍼 jar 무결성, 워크플로우 YAML 문법, 게임 HTML의
-  `AndroidAdMob.showInterstitial(placement, callbackName)` 호출과 `MainActivity` 브리지 시그니처 일치,
-  에셋 내 원격 CDN 참조 0건.
+**이 프로젝트는 로컬 Gradle 빌드로 실제 컴파일·패키징까지 검증했습니다** (JDK 17.0.21 + Android SDK 35 + Gradle 8.9).
+
+| 산출물 | 크기 | SHA-256 |
+| --- | --- | --- |
+| `app-debug.apk` (서명됨, 폰에 바로 설치) | 6,693,880 B (6.4 MB) | `f1bc6ef5ce2aa5d92c2cc89131ecb0d435fc178bc4a562be0e43b3af78ff65e1` |
+| `app-release.aab` (unsigned, R8 적용) | 3,854,547 B (3.7 MB) | `1e4cd7f7420aec5642a82ce22b2fcc00cc5dc9252e26a58ee4d6acf95843458d` |
+
+확인한 항목:
+
+- `aapt dump badging`: package `com.seokrae.neonbreaker1000`, versionCode 1 / versionName 1.0.0, minSdk 24,
+  targetSdk 35, launcher activity `MainActivity`, label `NEON BREAKER 1000`
+- APK 안에 `assets/index.html`, `js/tailwind.min.js`, `css/fonts.css`, 폰트 4종이 모두 포함됨
+- `apksigner verify`: debug 인증서로 서명됨
+- AAB: 서명 엔트리 없음(의도된 unsigned), `base/manifest` + `base/assets` 포함 174 엔트리
+- R8(코드·리소스 축소) release 빌드 통과
+
+참고: 이 작업 환경은 메모리가 작아 `-Xmx3072m`에서 R8 중 OOM이 발생했고, `-Xmx2048m`으로 낮춰 성공했습니다
+(현재 `gradle.properties` 값). GitHub Actions 러너(7 GB)에서도 그대로 동작합니다.
+
+## 7. 알려진 제약
+
+- 전면광고는 **캐시된 광고가 없으면 건너뜁니다.** 네트워크가 없거나 광고 재고가 없어도 게임은 항상 이어집니다.
+- 배너는 화면 하단 고정이며 게임 화면과 겹치지 않습니다(세로 모드 기준 약 50~60dp 차지).
+- 저장 데이터(localStorage)는 앱 삭제 시 사라집니다. 기기 백업/이전에는 포함됩니다.

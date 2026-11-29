@@ -12,6 +12,11 @@ plugins {
 def keystoreFilePath = System.getenv("KEYSTORE_PATH")
 def hasReleaseKeystore = keystoreFilePath != null && new File(keystoreFilePath).exists()
 
+// Optional: point the debug signing config at an existing debug keystore. CI leaves this
+// unset and AGP generates ~/.android/debug.keystore itself.
+def debugKeystorePath = System.getenv("DEBUG_KEYSTORE_PATH")
+def hasDebugKeystore = debugKeystorePath != null && new File(debugKeystorePath).exists()
+
 android {
     namespace 'com.seokrae.neonbreaker1000'
     compileSdk 35
@@ -25,6 +30,14 @@ android {
     }
 
     signingConfigs {
+        debug {
+            if (hasDebugKeystore) {
+                storeFile file(debugKeystorePath)
+                storePassword System.getenv("DEBUG_KEYSTORE_PASSWORD") ?: "android"
+                keyAlias System.getenv("DEBUG_KEY_ALIAS") ?: "androiddebugkey"
+                keyPassword System.getenv("DEBUG_KEY_PASSWORD") ?: "android"
+            }
+        }
         release {
             if (hasReleaseKeystore) {
                 storeFile file(keystoreFilePath)

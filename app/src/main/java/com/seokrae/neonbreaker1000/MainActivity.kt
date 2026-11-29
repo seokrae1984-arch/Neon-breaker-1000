@@ -17,6 +17,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -81,13 +82,15 @@ class MainActivity : ComponentActivity() {
         configureWebView()
         webView.loadUrl(gameUrl)
 
-        onBackPressedDispatcher.addCallback(this) {
-            if (this@MainActivity::webView.isInitialized && webView.canGoBack()) {
-                webView.goBack()
-            } else {
-                finish()
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (webView.canGoBack()) {
+                    webView.goBack()
+                } else {
+                    finish()
+                }
             }
-        }
+        })
 
         MobileAds.initialize(this) {
             adsInitialized = true

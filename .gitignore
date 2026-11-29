@@ -1,12 +1,13 @@
 # Built by Gradle / Android Studio
 *.iml
 .gradle/
+.kotlin/
 build/
 local.properties
 captures/
 .externalNativeBuild/
 .cxx/
-.cxx/
+/?/
 release/
 output-metadata.json
 
@@ -23,3 +24,7 @@ release.keystore
 # OS
 .DS_Store
 Thumbs.db
+
+# JVM crash dumps
+hs_err_pid*.log
+replay_pid*.log
