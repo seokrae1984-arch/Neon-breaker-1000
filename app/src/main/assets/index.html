@@ -859,13 +859,13 @@
 
         if (item.type === 'X3') {
           addFloatingText(paddle.x + paddle.width / 2, paddle.y - 20, 'MULTI-BALL X3!', '#22d3ee');
-          const baseList = balls.slice(0, 4);
+          const baseList = balls.slice();
           const additions = [];
           baseList.forEach(b => {
             const speed = Math.hypot(b.vx, b.vy) || getStageDifficulty(currentStage).baseBallSpeed;
             const baseAngle = b.stuck ? -Math.PI / 2 : Math.atan2(b.vy, b.vx);
             [-0.38, 0.38].forEach(offset => {
-              if (balls.length + additions.length < 12) {
+              if (balls.length + additions.length < 27) {
                 const ang = baseAngle + offset;
                 additions.push({
                   x: b.x,
