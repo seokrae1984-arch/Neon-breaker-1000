@@ -2313,13 +2313,18 @@
             unlockStageUpTo(currentStage + 1);
             gameState = GAME_STATE.STAGE_CLEAR;
             const nextSt = currentStage + 1;
+            const showAd = (currentStage % 3 === 0);
             showOverlay(
               `STAGE ${currentStage} CLEAR!`,
               'VICTORY!',
-              `Clear Bonus <strong class="text-emerald-300 font-arcade">+${clearBonus.toLocaleString()}</strong> PTS!<br/><span class="text-xs text-slate-400">Proceed to Stage ${nextSt} after a short ad break.</span>`,
+              `Clear Bonus <strong class="text-emerald-300 font-arcade">+${clearBonus.toLocaleString()}</strong> PTS!<br/><span class="text-xs text-slate-400">${showAd ? `Proceed to Stage ${nextSt} after a short ad break.` : `Ready for Stage ${nextSt}!`}</span>`,
               `NEXT STAGE (${nextSt}) ▶`,
               () => {
                 hideOverlay();
+                if (!showAd) {
+                  startStage(nextSt, false);
+                  return;
+                }
                 window.AdBridge.showStageTransitionAd(nextSt, () => {
                   startStage(nextSt, false);
                 });
@@ -2336,6 +2341,10 @@
               'PLAY AGAIN FROM STAGE 1',
               () => {
                 hideOverlay();
+                if (currentStage % 3 !== 0) {
+                  startStage(1, true);
+                  return;
+                }
                 window.AdBridge.showStageTransitionAd(1, () => {
                   startStage(1, true);
                 });
