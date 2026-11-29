@@ -14,7 +14,7 @@
       Nothing else in the project needs to change.
       ============================================================================
     -->
-    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
-    <string name="admob_banner_unit_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
-    <string name="admob_interstitial_unit_id" translatable="false">ca-app-pub-3940256099942544/1033173712</string>
+    <string name="admob_app_id" translatable="false">ca-app-pub-2422182568582060~1042847174</string>
+    <string name="admob_banner_unit_id" translatable="false">ca-app-pub-2422182568582060/2373461904</string>
+    <string name="admob_interstitial_unit_id" translatable="false">ca-app-pub-2422182568582060/3992444140</string>
 </resources>
