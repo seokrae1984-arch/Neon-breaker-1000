@@ -106,6 +106,11 @@ GitHub → Settings → Secrets and variables → Actions 에 4개 등록:
 ```bash
 python3 tools/build_index_html.py    # downloads/...html → assets/index.html 재생성
 python3 tools/gen_icons.py           # 아이콘 다시 만들기(선택)
+
+# 검증 (asset과 MainActivity를 읽어서 자체 점검)
+python3 tools/verify_exit_and_back.py  # EXIT GAME 버튼 + 안드로이드 뒤로가기 연동
+python3 tools/verify_hud_width.py      # 상단 HUD가 좁은 화면에서 잘리지 않는지
+python3 tools/verify_lives_hud.py      # ❤️ ×N 목숨 배지
 ```
 
 `build_index_html.py`가 하는 일은 3가지뿐입니다: CDN → 로컬 파일, HTML 하단 광고 자리 제거(네이티브 배너가 대신함),

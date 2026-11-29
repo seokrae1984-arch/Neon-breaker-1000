@@ -322,6 +322,10 @@
             <button id="overlayShopBtn" type="button" class="w-full py-2 rounded-xl bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-400/45 text-fuchsia-100 font-arcade text-[11px] font-bold tracking-wider uppercase transition">
               🛒 BOOSTER SHOP · <span id="overlayPoints">1,500</span> PT
             </button>
+            <!-- Main menu / Pause menu: leave the game (always behind the EXIT GAME? confirmation) -->
+            <button id="exitGameBtn" type="button" class="hidden w-full py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/45 text-rose-200 font-arcade text-[11px] font-bold tracking-wider uppercase transition">
+              EXIT GAME
+            </button>
           </div>
         </div>
       </div>
@@ -418,6 +422,25 @@
         </div>
       </div>
 
+      <!-- EXIT GAME confirmation (raised from the Pause / main menu card, or the Android Back key) -->
+      <div id="exitConfirmModal" class="absolute inset-0 bg-black/80 backdrop-blur-md hidden items-center justify-center p-5" style="z-index: 60;" role="dialog" aria-modal="true" aria-labelledby="exitConfirmTitle">
+        <div class="w-full max-w-xs rounded-2xl bg-slate-900 border-2 border-rose-500/60 p-5 text-center shadow-2xl shadow-rose-950/40">
+          <div class="inline-block px-2.5 py-1 rounded-full text-[10px] font-arcade font-bold bg-rose-500/20 text-rose-300 border border-rose-400/40 mb-3 tracking-widest">
+            EXIT
+          </div>
+          <h2 id="exitConfirmTitle" class="font-arcade text-lg font-black text-white tracking-wider mb-1.5">EXIT GAME?</h2>
+          <p id="exitConfirmDesc" class="text-slate-300 text-xs mb-4 leading-snug">게임을 종료할까요?<br/><span class="text-slate-400">Quit the game? Your progress is saved.</span></p>
+          <div class="flex flex-col gap-2">
+            <button id="confirmExitBtn" type="button" class="w-full py-3 rounded-xl bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/70 text-rose-100 font-arcade text-xs font-extrabold tracking-wider uppercase transition">
+              EXIT
+            </button>
+            <button id="cancelExitBtn" type="button" class="w-full py-2.5 rounded-xl bg-slate-900/95 hover:bg-slate-800 border border-slate-700 text-slate-200 font-arcade text-xs font-bold tracking-wider uppercase transition">
+              CANCEL
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- In-stage Meteor Laser trigger -->
       <button id="meteorBtn" type="button" class="absolute right-3 z-10 hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/30 border-2 border-rose-400 text-rose-100 shadow-lg shadow-rose-500/40 font-arcade text-xs font-black active:scale-95 transition" style="bottom: 58px;" title="Meteor Laser" aria-label="Meteor Laser">
         <span class="text-base leading-none">💥</span>
@@ -471,6 +494,11 @@
       const itemLegend = document.getElementById('itemLegend');
       const primaryActionBtn = document.getElementById('primaryActionBtn');
       const secondaryActionBtn = document.getElementById('secondaryActionBtn');
+      const exitGameBtn = document.getElementById('exitGameBtn');
+      const exitConfirmModal = document.getElementById('exitConfirmModal');
+      const exitConfirmDesc = document.getElementById('exitConfirmDesc');
+      const confirmExitBtn = document.getElementById('confirmExitBtn');
+      const cancelExitBtn = document.getElementById('cancelExitBtn');
 
       const adOverlayModal = document.getElementById('adOverlayModal');
       const adSlotTag = document.getElementById('adSlotTag');
@@ -2803,6 +2831,12 @@
         if (itemLegend) {
           itemLegend.classList.toggle('hidden', !showLegend);
         }
+        // EXIT GAME lives on the main menu and the pause menu only; stage-clear and
+        // game-over cards keep exactly the buttons they had before.
+        if (exitGameBtn) {
+          const exitAllowed = (gameState === GAME_STATE.MENU || gameState === GAME_STATE.PAUSED);
+          exitGameBtn.classList.toggle('hidden', !exitAllowed);
+        }
         overlayModal.classList.remove('hidden');
       }
 
@@ -2928,6 +2962,96 @@
         }
       }
 
+      // --- 11b. Exit Game (main/pause button, confirmation, Android Back key) ---
+      function isShown(el) {
+        return !!(el && !el.classList.contains('hidden'));
+      }
+
+      function openExitConfirm() {
+        if (!exitConfirmModal) {
+          requestAppExit();
+          return;
+        }
+        if (exitConfirmDesc) {
+          exitConfirmDesc.innerHTML = '게임을 종료할까요?<br/><span class="text-slate-400">Quit the game? Your progress is saved.</span>';
+        }
+        exitConfirmModal.classList.remove('hidden');
+        exitConfirmModal.classList.add('flex');
+      }
+
+      function closeExitConfirm() {
+        if (!exitConfirmModal) return;
+        exitConfirmModal.classList.add('hidden');
+        exitConfirmModal.classList.remove('flex');
+      }
+
+      function requestAppExit() {
+        closeExitConfirm();
+        try {
+          flushPoints(true);
+          persistBoosters();
+        } catch (err) {
+          // Storage errors must never keep the player inside the game.
+        }
+        const android = window.AndroidApp;
+        if (android && typeof android.exitApp === 'function') {
+          // Android shell: MainActivity finishes the task on the UI thread.
+          try {
+            android.exitApp();
+            return;
+          } catch (err) {
+            // Fall through to the browser path below.
+          }
+        }
+        // Web browser: try to close the tab, then explain if the browser blocked it.
+        try { window.close(); } catch (err) { /* ignore */ }
+        setTimeout(() => {
+          if (window.closed) return;
+          openExitConfirm();
+          if (exitConfirmDesc) {
+            exitConfirmDesc.innerHTML = '브라우저에서는 창을 닫을 수 없습니다.<br/><span class="text-slate-400">앱에서 실행하면 게임이 바로 종료됩니다. 이 탭을 직접 닫아 주세요.</span>';
+          }
+        }, 120);
+      }
+
+      /**
+       * Android hardware Back key. MainActivity calls this and only closes the app when it
+       * returns something other than true, so every other surface is handled here first:
+       * exit confirmation -> ad -> shop -> stage select -> pause -> ask to exit.
+       */
+      window.onAndroidBackPressed = function onAndroidBackPressed() {
+        try {
+          if (isShown(exitConfirmModal)) {
+            closeExitConfirm();
+            return true;
+          }
+          if (isShown(adOverlayModal)) {
+            // An interstitial break is on screen: swallow the press instead of breaking it.
+            return true;
+          }
+          if (isShown(shopModal)) {
+            closeShop();
+            return true;
+          }
+          if (isShown(stageModal)) {
+            closeStageModal();
+            if (gameState === GAME_STATE.PAUSED && !isShown(overlayModal)) {
+              gameState = GAME_STATE.PLAYING;
+            }
+            return true;
+          }
+          if (gameState === GAME_STATE.PLAYING) {
+            togglePause();
+            return true;
+          }
+          openExitConfirm();
+          return true;
+        } catch (err) {
+          // Let MainActivity fall back to closing the app.
+          return false;
+        }
+      };
+
       // --- 12. Resize & Input Listeners ---
       function resizeCanvas() {
         if (!canvas || !canvasContainer) return;
@@ -3046,6 +3170,26 @@
 
       const pauseBtn = document.getElementById('pauseBtn');
       if (pauseBtn) pauseBtn.addEventListener('click', togglePause);
+
+      // EXIT GAME: button -> confirmation -> native exit (web: close the tab)
+      if (exitGameBtn) {
+        exitGameBtn.addEventListener('click', () => {
+          sfx.uiClick();
+          openExitConfirm();
+        });
+      }
+      if (confirmExitBtn) confirmExitBtn.addEventListener('click', requestAppExit);
+      if (cancelExitBtn) {
+        cancelExitBtn.addEventListener('click', () => {
+          sfx.uiClick();
+          closeExitConfirm();
+        });
+      }
+      if (exitConfirmModal) {
+        exitConfirmModal.addEventListener('click', (e) => {
+          if (e.target === exitConfirmModal) closeExitConfirm();
+        });
+      }
 
       const stageSelectBtn = document.getElementById('stageSelectBtn');
       if (stageSelectBtn) {

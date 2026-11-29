@@ -46,6 +46,12 @@ import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
  *  - Interstitials driven by the page: `window.AndroidAdMob.showInterstitial(placement, cb)`.
  *    Every path (shown → dismissed, failed to load, failed to show, no fill, exception)
  *    calls `window.<cb>()` exactly once so the game never stalls on a missing ad.
+ *
+ * Exit / Back:
+ *  - `window.AndroidApp.exitApp()` finishes the task (the page asks for confirmation first).
+ *  - The hardware Back key is handed to the page (`window.onAndroidBackPressed()`), which
+ *    pauses a running stage, closes a sheet, or raises the "EXIT GAME?" dialog. The activity
+ *    only closes itself when the page cannot handle the press.
  */
 class MainActivity : ComponentActivity() {
 
@@ -84,11 +90,7 @@ class MainActivity : ComponentActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    finish()
-                }
+                dispatchBackToPage()
             }
         })
 
@@ -164,6 +166,38 @@ class MainActivity : ComponentActivity() {
 
         // window.AndroidAdMob — the exact object the game probes before calling an interstitial.
         webView.addJavascriptInterface(NeonAdBridge(), "AndroidAdMob")
+        // window.AndroidApp — "EXIT GAME" in the Pause / main menu.
+        webView.addJavascriptInterface(NeonAppBridge(), "AndroidApp")
+    }
+
+    /** Contract used by assets/index.html: `window.AndroidApp.exitApp()`. */
+    private inner class NeonAppBridge {
+
+        /** The page asked for termination already ("EXIT GAME?" → EXIT). */
+        @JavascriptInterface
+        fun exitApp() {
+            Log.d(TAG, "exitApp requested by the page")
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                finishAndRemoveTask()
+            }
+        }
+    }
+
+    /**
+     * Hardware Back key. The page owns the decision (pause the stage, close a sheet, ask
+     * "EXIT GAME?"); the activity only closes itself when the page returns anything but true,
+     * which covers the WebView still loading and an older asset without the hook.
+     */
+    private fun dispatchBackToPage() {
+        if (!this::webView.isInitialized) {
+            finish()
+            return
+        }
+        webView.evaluateJavascript(BACK_DISPATCH_JS) { raw ->
+            val handled = raw?.trim()?.trim('"') == "true"
+            if (!handled) finish()
+        }
     }
 
     /** Contract used by assets/index.html: `AndroidAdMob.showInterstitial(placement, callbackName)`. */
@@ -339,6 +373,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         if (this::webView.isInitialized) {
             webView.removeJavascriptInterface("AndroidAdMob")
+            webView.removeJavascriptInterface("AndroidApp")
             webView.destroy()
         }
         bannerView?.destroy()
@@ -352,5 +387,10 @@ class MainActivity : ComponentActivity() {
 
         /** Only a plain JS identifier is ever interpolated into evaluateJavascript(). */
         private val CALLBACK_PATTERN = Regex("^[A-Za-z_][A-Za-z0-9_]*$")
+
+        /** Asks the page to handle the Back key; `true` means it did. */
+        private const val BACK_DISPATCH_JS =
+            "(function(){try{return (typeof window.onAndroidBackPressed === 'function')" +
+                " && window.onAndroidBackPressed() === true;}catch(e){return false;}})()"
     }
 }
