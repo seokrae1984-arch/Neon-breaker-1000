@@ -95,15 +95,91 @@
       background: linear-gradient(180deg, #06b6d4, #c026d3);
       border-radius: 999px;
     }
-    /* Compact lives badge: one heart + xN, vertically centered in the top HUD bar */
-    #hudLives {
+    /* --- Top HUD layout ----------------------------------------------------
+       SCORE / BEST grow with the score (209,779 ... 99,999,999). Only the
+       middle stats column is allowed to shrink, so the right-hand controls
+       (hearts badge, shop, mute, pause) always stay inside the viewport. */
+    #hudBar {
+      width: 100%;
+      max-width: 100%;
+      overflow: hidden;
+    }
+    #hudStageBtn {
+      flex: 0 0 auto;
+    }
+    #hudStage {
+      font-size: clamp(9.5px, 2.8vw, 12.5px);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.015em;
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+    #hudStats {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 1px;
+    }
+    #hudStats .hud-row {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      min-width: 0;
+    }
+    #hudStats .hud-key {
+      flex: 0 0 auto;
+      font-family: Orbitron, sans-serif;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1;
+    }
+    #hudScore,
+    #hudBest {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    #hudScore { font-size: clamp(10px, 3vw, 13px); }
+    #hudBest { font-size: clamp(9.5px, 2.6vw, 12px); }
+    #hudControls {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .hud-icon-btn {
+      flex: 0 0 auto;
+      width: 28px;
+      height: 28px;
+      padding: 0;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 4px;
-      height: 32px;
-      min-width: 58px;
-      padding: 0 8px;
+      line-height: 1;
+    }
+    .hud-icon-btn .hud-glyph {
+      font-size: 14px;
+      line-height: 1;
+    }
+    /* Compact lives badge: one heart + xN, fixed width so it can never grow */
+    #hudLives {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      width: 54px;
+      height: 28px;
+      padding: 0 5px;
+      overflow: hidden;
       border-radius: 8px;
       background: rgba(244, 63, 94, 0.15);
       border: 1px solid rgba(244, 63, 94, 0.35);
@@ -113,15 +189,18 @@
       transition: opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
     }
     #hudLives .lives-icon {
-      font-size: 13px;
+      flex: 0 0 15px;
+      width: 15px;
+      font-size: 12px;
       line-height: 1;
-      display: inline-block;
+      text-align: center;
+      overflow: hidden;
     }
     #hudLives .lives-count {
       font-family: Orbitron, Rajdhani, sans-serif;
-      font-size: 12px;
+      font-size: 10px;
       font-weight: 800;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.02em;
       line-height: 1;
       color: #fecdd3;
     }
@@ -139,41 +218,40 @@
 <body>
   <div id="appShell">
     <!-- Top HUD Header -->
-    <header class="px-3 py-2 bg-slate-950/90 border-b border-cyan-500/25 flex items-center justify-between gap-2 z-10 shrink-0 shadow-lg shadow-cyan-950/20">
-      <div class="flex items-center gap-2.5">
-        <button id="stageSelectBtn" type="button" class="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/45 text-cyan-300 hover:bg-cyan-500/25 active:scale-95 transition flex flex-col items-start shadow-inner">
-          <span class="text-[9px] font-arcade text-cyan-400 tracking-widest leading-none">STAGE</span>
-          <span id="hudStage" class="font-arcade text-sm font-black text-white leading-tight">1 / 1000</span>
-        </button>
-        <div class="flex flex-col">
-          <div class="flex items-center gap-1.5">
-            <span class="text-[10px] font-arcade text-slate-400">SCORE</span>
-            <span id="hudScore" class="font-arcade text-sm font-extrabold text-amber-300 drop-shadow">0</span>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <span class="text-[10px] font-arcade text-slate-500">BEST</span>
-            <span id="hudBest" class="font-arcade text-xs font-bold text-fuchsia-300/90">0</span>
-          </div>
+    <header id="hudBar" class="px-1.5 py-1.5 bg-slate-950/90 border-b border-cyan-500/25 flex items-center gap-1 z-10 shrink-0 shadow-lg shadow-cyan-950/20">
+      <button id="stageSelectBtn" type="button" class="px-1.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/45 text-cyan-300 hover:bg-cyan-500/25 active:scale-95 transition flex flex-col items-start shadow-inner">
+        <span class="text-[9px] font-arcade text-cyan-400 tracking-widest leading-none">STAGE</span>
+        <span id="hudStage" class="font-arcade font-black text-white">1 / 1000</span>
+      </button>
+
+      <div id="hudStats">
+        <div class="hud-row">
+          <span class="hud-key text-slate-400">SCORE</span>
+          <span id="hudScore" class="font-arcade font-extrabold text-amber-300 drop-shadow">0</span>
+        </div>
+        <div class="hud-row">
+          <span class="hud-key text-slate-500">BEST</span>
+          <span id="hudBest" class="font-arcade font-bold text-fuchsia-300/90">0</span>
         </div>
       </div>
 
-      <div class="flex items-center gap-1.5">
-        <div id="hudLives" class="h-8 shrink-0" title="Remaining Lives" aria-label="Remaining lives: 3">
+      <div id="hudControls">
+        <div id="hudLives" title="Remaining Lives" aria-label="Remaining lives: 3">
           <span class="lives-icon" aria-hidden="true">❤️</span><span id="hudLivesCount" class="lives-count">×3</span>
         </div>
-        <button id="shopBtn" type="button" class="p-2 rounded-lg bg-fuchsia-500/15 border border-fuchsia-400/50 text-fuchsia-200 hover:border-fuchsia-300 active:scale-95 transition" title="Booster Shop" aria-label="Booster Shop">
-          <span class="text-base leading-none">🛒</span>
+        <button id="shopBtn" type="button" class="hud-icon-btn rounded-lg bg-fuchsia-500/15 border border-fuchsia-400/50 text-fuchsia-200 hover:border-fuchsia-300 active:scale-95 transition" title="Booster Shop" aria-label="Booster Shop">
+          <span class="hud-glyph leading-none">🛒</span>
         </button>
-        <button id="muteBtn" type="button" class="p-2 rounded-lg bg-slate-900 border border-slate-700/80 text-slate-200 hover:border-cyan-400/50 active:scale-95 transition" title="Toggle Sound" aria-label="Toggle Sound">
-          <svg id="iconSoundOn" class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <button id="muteBtn" type="button" class="hud-icon-btn rounded-lg bg-slate-900 border border-slate-700/80 text-slate-200 hover:border-cyan-400/50 active:scale-95 transition" title="Toggle Sound" aria-label="Toggle Sound">
+          <svg id="iconSoundOn" class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
           </svg>
-          <svg id="iconSoundOff" class="w-4 h-4 text-slate-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <svg id="iconSoundOff" class="w-3.5 h-3.5 text-slate-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
           </svg>
         </button>
-        <button id="pauseBtn" type="button" class="p-2 rounded-lg bg-slate-900 border border-slate-700/80 text-slate-200 hover:border-amber-400/50 active:scale-95 transition" title="Pause Game" aria-label="Pause Game">
-          <svg class="w-4 h-4 text-amber-300" fill="currentColor" viewBox="0 0 24 24">
+        <button id="pauseBtn" type="button" class="hud-icon-btn rounded-lg bg-slate-900 border border-slate-700/80 text-slate-200 hover:border-amber-400/50 active:scale-95 transition" title="Pause Game" aria-label="Pause Game">
+          <svg class="w-3.5 h-3.5 text-amber-300" fill="currentColor" viewBox="0 0 24 24">
             <rect x="6" y="4" width="4" height="16" rx="1"/>
             <rect x="14" y="4" width="4" height="16" rx="1"/>
           </svg>
