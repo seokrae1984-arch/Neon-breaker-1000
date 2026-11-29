@@ -16,6 +16,7 @@ output-metadata.json
 *.hprof
 
 # Signing material — never commit these
+keystore/
 *.jks
 *.keystore
 keystore.properties

@@ -415,7 +415,38 @@
           }
         }
 
-        paddleHit() { this.playTone(340, 'triangle', 0.08, 0.16, 520); }
+        toneAt(startTime, freq, freqTo, type, duration, vol) {
+          if (this.muted || !this.ctx) return;
+          try {
+            const t0 = Math.max(this.ctx.currentTime, startTime);
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(Math.max(20, freq), t0);
+            if (freqTo && freqTo !== freq) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqTo), t0 + duration);
+            }
+            gain.gain.setValueAtTime(Math.max(0.0001, vol * 0.4), t0);
+            gain.gain.linearRampToValueAtTime(vol, t0 + 0.004);
+            gain.gain.exponentialRampToValueAtTime(0.0005, t0 + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + duration + 0.02);
+          } catch (err) {
+            // Ignore audio scheduling errors
+          }
+        }
+
+        // Crisp arcade paddle hit: bright triangle crack + low thump + airy 12ms sparkle.
+        paddleHit() {
+          this.init();
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          this.toneAt(now, 620, 1280, 'triangle', 0.09, 0.24);
+          this.toneAt(now, 220, 110, 'sine', 0.06, 0.20);
+          this.toneAt(now + 0.012, 1320, 1760, 'sine', 0.10, 0.13);
+        }
         wallHit() { this.playTone(230, 'sine', 0.05, 0.1); }
         brickDamage() { this.playTone(620, 'square', 0.06, 0.11, 410); }
         brickBreak(combo = 1) {
@@ -440,6 +471,422 @@
       }
 
       const sfx = new SoundEngine();
+
+      // --- 4b. Dual-track BGM: 100% self-synthesised Web Audio (no external audio files) ---
+      //  Track A (odd stages, 126 BPM): Am9 -> Fmaj7 -> Dm9 -> E7sus4 cyber 4D arpeggio
+      //  Track B (even stages, 138 BPM): F -> G -> Em -> Am -> F -> G -> C -> C euphoric smash
+      //  Tracks alternate on every stage so a long 1,000-stage run never loops the same loop twice.
+      class BgmEngine {
+        constructor(soundEngine, stateFn, stageFn) {
+          this.sfx = soundEngine;
+          this.getState = stateFn;
+          this.getStage = stageFn;
+          this.ctx = null;
+          this.playing = false;
+          this.track = -1;
+          this.timer = null;
+          this.step = 0;
+          this.loopSteps = 64;
+          this.stepDuration = 60 / 126 / 4;
+          this.nextStepTime = 0;
+          this.sources = [];
+          this.bus = null;
+          this.noise = null;
+          this.pulse = null;
+          this.masterGain = 0.35;      // a touch under the SFX so paddle/brick hits stay crisp
+          this.scheduleAhead = 0.12;
+          this.windowBlurred = false;
+          this.blocked = false;
+
+          this.chordsA = [
+            { root: 45, arp: [69, 72, 76, 79, 83, 79, 76, 72] }, // Am9
+            { root: 41, arp: [65, 69, 72, 76, 81, 76, 72, 69] }, // Fmaj7
+            { root: 50, arp: [62, 65, 69, 72, 76, 72, 69, 65] }, // Dm9
+            { root: 40, arp: [64, 69, 71, 76, 79, 76, 71, 69] }  // E7sus4
+          ];
+          this.rootsB = [41, 43, 40, 45, 41, 43, 48, 48];
+          this.arpB = [
+            [65, 69, 72, 77], [67, 71, 74, 79], [64, 67, 71, 76], [69, 72, 76, 81],
+            [65, 69, 72, 77], [67, 71, 74, 79], [72, 76, 79, 84], [72, 76, 79, 84]
+          ];
+          this.hook5a = [
+            72, null, 76, null, 79, null, 84, null, 83, null, 79, null, 76, null, 79, null,
+            76, null, 79, null, 83, null, 88, null, 84, null, 81, null, 79, null, null, null
+          ];
+          this.hook5b = [
+            77, null, 81, null, 84, null, 89, null, 88, null, 84, null, 81, null, 79, null,
+            84, null, 84, 83, 84, null, 88, null, 84, null, 79, null, 84, null, null, null
+          ];
+        }
+
+        // ---------------------------------------------------------------- context
+        ensureCtx() {
+          try {
+            if (this.sfx && this.sfx.ctx) this.ctx = this.sfx.ctx;
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) return false;
+              this.ctx = new AudioCtx();
+              if (this.sfx && !this.sfx.ctx) this.sfx.ctx = this.ctx;
+            }
+            if (this.ctx.state === 'closed') {
+              this.ctx = null;
+              return false;
+            }
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+            return this.ctx.state === 'running';
+          } catch (err) {
+            return false;
+          }
+        }
+
+        // ---------------------------------------------------------------- graph
+        build(track) {
+          const ctx = this.ctx;
+          const now = ctx.currentTime;
+
+          const out = ctx.createGain();
+          out.gain.setValueAtTime(0.0001, now);
+          out.gain.exponentialRampToValueAtTime(this.masterGain, now + 0.08);
+
+          try {
+            const comp = ctx.createDynamicsCompressor();
+            comp.threshold.value = -14;
+            comp.knee.value = 8;
+            comp.ratio.value = 4;
+            comp.attack.value = 0.004;
+            comp.release.value = 0.18;
+            out.connect(comp);
+            comp.connect(ctx.destination);
+          } catch (err) {
+            out.connect(ctx.destination);
+          }
+
+          const inNode = ctx.createGain();
+          inNode.gain.value = 1;
+          inNode.connect(out);
+
+          // Shared delay echo: everything feeds it, so the whole loop breathes in 4D space.
+          const delay = ctx.createDelay(1.0);
+          delay.delayTime.value = this.stepDuration * 3;
+          const feedback = ctx.createGain();
+          const wet = ctx.createGain();
+          feedback.gain.value = (track === 0) ? 0.42 : 0.28;
+          wet.gain.value = (track === 0) ? 0.32 : 0.24;
+          inNode.connect(delay);
+          delay.connect(wet);
+          wet.connect(out);
+          delay.connect(feedback);
+          feedback.connect(delay);
+
+          this.bus = { out: out, inNode: inNode, delay: delay, feedback: feedback, wet: wet };
+        }
+
+        closeBus(bus) {
+          if (!bus) return;
+          window.setTimeout(() => {
+            [bus.out, bus.inNode, bus.delay, bus.feedback, bus.wet].forEach((node) => {
+              try { node.disconnect(); } catch (err) { /* already gone */ }
+            });
+          }, 220);
+        }
+
+        // ---------------------------------------------------------------- transport
+        start(track) {
+          try {
+            if (this.playing && this.track === track) return;
+            if (!this.ensureCtx()) return;
+            const ctx = this.ctx;
+            if (!ctx || ctx.state !== 'running') return; // wait for the first user gesture
+
+            this.stop();
+            this.track = track;
+            if (track === 0) {
+              this.stepDuration = 60 / 126 / 4;
+              this.loopSteps = 64;
+            } else {
+              this.stepDuration = 60 / 138 / 4;
+              this.loopSteps = 128;
+            }
+            this.build(track);
+            this.step = 0;
+            this.nextStepTime = ctx.currentTime + 0.08;
+            this.playing = true;
+            this.timer = window.setInterval(() => this.schedule(), 25);
+            this.schedule();
+          } catch (err) {
+            this.playing = false;
+          }
+        }
+
+        stop() {
+          try {
+            if (this.timer) {
+              window.clearInterval(this.timer);
+              this.timer = null;
+            }
+            this.playing = false;
+            const ctx = this.ctx;
+            const bus = this.bus;
+            this.bus = null;
+            if (ctx && bus) {
+              const now = ctx.currentTime;
+              try {
+                bus.out.gain.cancelScheduledValues(now);
+                bus.out.gain.setValueAtTime(Math.max(0.0001, bus.out.gain.value), now);
+                bus.out.gain.linearRampToValueAtTime(0.0001, now + 0.04);
+              } catch (err) { /* ignore */ }
+            }
+            const now = ctx ? ctx.currentTime : 0;
+            this.sources.forEach((src) => {
+              try { src.stop(now); } catch (err) { /* already stopped */ }
+            });
+            this.sources = [];
+            this.closeBus(bus);
+          } catch (err) {
+            this.playing = false;
+          }
+        }
+
+        shouldPlay() {
+          if (this.blocked) return false;
+          if (this.sfx && this.sfx.muted) return false;
+          if (this.windowBlurred) return false;
+          if (typeof document !== 'undefined' && document.hidden) return false;
+          if (typeof this.getState === 'function' && this.getState() !== 'PLAYING') return false;
+          const adModal = document.getElementById('adOverlayModal');
+          if (adModal && !adModal.classList.contains('hidden')) return false;
+          const overlay = document.getElementById('overlayModal');
+          if (overlay && !overlay.classList.contains('hidden')) return false;
+          const stageModal = document.getElementById('stageModal');
+          if (stageModal && !stageModal.classList.contains('hidden')) return false;
+          return true;
+        }
+
+        desiredTrack() {
+          const stage = (typeof this.getStage === 'function' && this.getStage()) || 1;
+          return (stage % 2 === 1) ? 0 : 1; // odd stage -> A, even stage -> B
+        }
+
+        // Called every animation frame: keeps BGM perfectly in sync with game state.
+        tick() {
+          try {
+            if (!this.shouldPlay()) {
+              if (this.playing) this.stop();
+              return;
+            }
+            const want = this.desiredTrack();
+            if (!this.playing) this.start(want);
+            else if (this.track !== want) this.start(want);
+          } catch (err) {
+            /* never break the game loop for audio */
+          }
+        }
+
+        unblock() {
+          this.blocked = false;
+        }
+
+        // ---------------------------------------------------------------- scheduler
+        schedule() {
+          const ctx = this.ctx;
+          if (!ctx || !this.playing || !this.bus) return;
+          try {
+            if (this.nextStepTime < ctx.currentTime - 0.1) {
+              this.nextStepTime = ctx.currentTime + 0.02; // resync after a stall
+            }
+            while (this.nextStepTime < ctx.currentTime + this.scheduleAhead) {
+              this.scheduleStep(this.step, this.nextStepTime);
+              this.nextStepTime += this.stepDuration;
+              this.step = (this.step + 1) % this.loopSteps;
+            }
+            this.prune();
+          } catch (err) {
+            /* ignore a broken scheduling pass */
+          }
+        }
+
+        scheduleStep(step, time) {
+          if (this.track === 0) this.stepTrackA(step, time);
+          else this.stepTrackB(step, time);
+        }
+
+        // Track A - 126 BPM cyber 4D arpeggio (16 steps = 1 bar, 4 bars = loop)
+        stepTrackA(s, t) {
+          const sd = this.stepDuration;
+          const chord = this.chordsA[Math.floor(s / 16) % this.chordsA.length];
+          const root = chord.root;
+          const arp = chord.arp;
+
+          if (s % 2 === 0) { // driving 8th-note neon bass: sawtooth + sine sub
+            const bassNote = (s % 4 === 0) ? root : root + 12;
+            this.note(t, this.midi(bassNote), sd * 1.7, 'sawtooth', 0.16, 0.004, 4.5);
+            this.note(t, this.midi(root - 12), sd * 1.5, 'sine', 0.18, 0.004, 4.5);
+          }
+
+          this.note(t, this.midi(arp[s % arp.length]), sd * 1.4, 'triangle', 0.15, 0.003, 4.5); // 16th 4D arp
+
+          if (s % 8 === 0) this.kick(t, 0.25, 110, 42, 0.11, 4.5);        // soft kick on beat 2
+          if (s % 4 === 2) this.hit(t, 0.035, 0.05, 9.0, 'highpass', 6500, 0.7); // off-beat shimmer
+        }
+
+        // Track B - 138 BPM euphoric smash arcade (16 steps = 1 bar, 8 bars = loop)
+        stepTrackB(s, t) {
+          const sd = this.stepDuration;
+          const bar = Math.floor(s / 16) % 8;
+          const root = this.rootsB[bar];
+
+          const bassNote = (s % 2 === 0) ? root : root + 12; // bouncy octave bass
+          this.note(t, this.midi(bassNote), sd * 1.1, 'triangle', 0.22, 0.003, 5.5);
+          this.note(t, this.midi(bassNote), sd * 0.9, 'sawtooth', 0.08, 0.003, 7.0);
+
+          if (s % 4 === 0) this.kick(t, 0.30, 140, 48, 0.10, 7.5);        // 4-on-the-floor
+          if (s % 8 === 4) this.snare(t, 0.14, 0.075);                    // backbeat
+          if (s % 4 === 2) this.hit(t, 0.03, 0.06, 9.0, 'highpass', 7200, 0.7); // off-beat hat
+
+          const arp = this.arpB[bar];
+          this.note(t, this.midi(arp[s % 4]), sd * 0.85, 'sine', 0.09, 0.002, 6.0); // bright rising arp
+
+          const hook = (bar % 4 < 2) ? this.hook5a : this.hook5b;
+          const lead = hook[s % 32];
+          if (lead !== null && lead !== undefined) { // staccato arcade hook
+            this.note(t, this.midi(lead), sd * 1.75, 'pulse25', 0.20, 0.003, 3.8);
+            this.note(t, this.midi(lead + 12), sd * 1.4, 'sine', 0.10, 0.003, 4.5);
+          }
+        }
+
+        // ---------------------------------------------------------------- voices
+        midi(m) {
+          return 440 * Math.pow(2, (m - 69) / 12);
+        }
+
+        note(t, freq, dur, type, vol, attack, decay) {
+          const ctx = this.ctx;
+          if (!ctx || !this.bus) return;
+          try {
+            const osc = ctx.createOscillator();
+            if (type === 'pulse25') osc.setPeriodicWave(this.pulseWave());
+            else osc.type = type;
+            const length = Math.max(0.03, dur);
+            osc.frequency.setValueAtTime(Math.max(20, freq), t);
+
+            const gain = ctx.createGain();
+            const peak = Math.max(0.0002, vol);
+            const tail = Math.max(0.0002, vol * Math.exp(-decay));
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.linearRampToValueAtTime(peak, t + Math.min(attack, length * 0.5));
+            gain.gain.exponentialRampToValueAtTime(tail, t + length);
+            gain.gain.linearRampToValueAtTime(0.0001, t + length + 0.02);
+
+            osc.connect(gain);
+            gain.connect(this.bus.inNode);
+            osc.start(t);
+            osc.stop(t + length + 0.04);
+            this.keep(osc, t + length + 0.06);
+          } catch (err) {
+            /* skip a voice that could not be created */
+          }
+        }
+
+        kick(t, vol, from, to, dur, decay) {
+          const ctx = this.ctx;
+          if (!ctx || !this.bus) return;
+          try {
+            const osc = ctx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(from, t);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
+
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.linearRampToValueAtTime(vol, t + 0.002);
+            gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * Math.exp(-decay)), t + dur);
+            gain.gain.linearRampToValueAtTime(0.0001, t + dur + 0.02);
+
+            osc.connect(gain);
+            gain.connect(this.bus.inNode);
+            osc.start(t);
+            osc.stop(t + dur + 0.04);
+            this.keep(osc, t + dur + 0.06);
+          } catch (err) {
+            /* ignore */
+          }
+        }
+
+        snare(t, vol, dur) {
+          this.hit(t, dur, vol * 0.65, 8.0, 'bandpass', 1900, 0.8);
+          this.note(t, 200, dur, 'sine', vol * 0.45, 0.002, 8.0);
+        }
+
+        hit(t, dur, vol, decay, filterType, cutoff, q) {
+          const ctx = this.ctx;
+          if (!ctx || !this.bus) return;
+          try {
+            const src = ctx.createBufferSource();
+            src.buffer = this.noiseBuffer();
+            const filter = ctx.createBiquadFilter();
+            filter.type = filterType;
+            filter.frequency.value = cutoff;
+            filter.Q.value = q;
+
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.linearRampToValueAtTime(Math.max(0.0002, vol), t + 0.001);
+            gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * Math.exp(-decay)), t + dur);
+            gain.gain.linearRampToValueAtTime(0.0001, t + dur + 0.01);
+
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.bus.inNode);
+            src.start(t, Math.random() * 1.5);
+            src.stop(t + dur + 0.02);
+            this.keep(src, t + dur + 0.04);
+          } catch (err) {
+            /* ignore */
+          }
+        }
+
+        noiseBuffer() {
+          if (this.noise) return this.noise;
+          const ctx = this.ctx;
+          const length = Math.floor(ctx.sampleRate * 2);
+          const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+          this.noise = buffer;
+          return buffer;
+        }
+
+        // 25% duty pulse wave (bright NES-style arcade lead)
+        pulseWave() {
+          if (this.pulse) return this.pulse;
+          const ctx = this.ctx;
+          const harmonics = 32;
+          const real = new Float32Array(harmonics);
+          const imag = new Float32Array(harmonics);
+          const duty = 0.25;
+          for (let k = 1; k < harmonics; k++) {
+            real[k] = (2 / (k * Math.PI)) * Math.sin(k * Math.PI * duty);
+          }
+          this.pulse = ctx.createPeriodicWave(real, imag, { disableNormalization: false });
+          return this.pulse;
+        }
+
+        keep(source, endTime) {
+          source.__bgmEnd = endTime;
+          this.sources.push(source);
+        }
+
+        prune() {
+          const now = this.ctx ? this.ctx.currentTime : 0;
+          if (this.sources.length < 160) return;
+          this.sources = this.sources.filter((src) => (src.__bgmEnd || 0) > now);
+        }
+      }
+
+      const bgm = new BgmEngine(sfx, () => gameState, () => currentStage);
 
       // --- 5. AdMob Interstitial Bridge ---
       let adCountdownTimer = null;
@@ -480,6 +927,7 @@
 
         adOverlayModal.classList.remove('hidden');
         adOverlayModal.classList.add('flex');
+        bgm.stop(); // full-screen ad overlay -> background music goes quiet at once
 
         adCountdownTimer = setInterval(() => {
           remaining--;
@@ -501,6 +949,7 @@
       window.AdBridge = {
         showStageTransitionAd(nextStage, callback) {
           if (window.AndroidAdMob && typeof window.AndroidAdMob.showInterstitial === 'function') {
+            bgm.stop();
             window.__onAdClosedCallback = () => completeAdCallback(callback);
             window.AndroidAdMob.showInterstitial('stage_transition', '__onAdClosedCallback');
             return;
@@ -514,6 +963,7 @@
         },
         showRetryAd(currentStageNum, callback) {
           if (window.AndroidAdMob && typeof window.AndroidAdMob.showInterstitial === 'function') {
+            bgm.stop();
             window.__onAdClosedCallback = () => completeAdCallback(callback);
             window.AndroidAdMob.showInterstitial('retry_game', '__onAdClosedCallback');
             return;
@@ -1771,6 +2221,9 @@
           const iconOff = document.getElementById('iconSoundOff');
           if (iconOn) iconOn.classList.toggle('hidden', sfx.muted);
           if (iconOff) iconOff.classList.toggle('hidden', !sfx.muted);
+          sfx.init();
+          if (sfx.muted) bgm.stop();
+          else bgm.tick();
         });
       }
 
@@ -1781,6 +2234,7 @@
           if (!lastTimestamp) lastTimestamp = timestamp;
           const dt = Math.min(0.05, Math.max(0.001, (timestamp - lastTimestamp) / 1000));
           lastTimestamp = timestamp;
+          bgm.tick();
           update(dt);
           render();
         } catch (err) {
@@ -1820,6 +2274,36 @@
       }
 
       window.addEventListener('resize', resizeCanvas);
+
+      // --- 14. Audio lifecycle: BGM follows the game and the WebView page state ---
+      const resumeAudio = () => {
+        try {
+          if (sfx.muted) return;
+          sfx.init();
+          bgm.unblock();
+          bgm.tick();
+        } catch (err) {
+          // Ignore audio resume problems
+        }
+      };
+      ['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach((evt) => {
+        window.addEventListener(evt, resumeAudio, { passive: true });
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) bgm.stop();
+        else bgm.tick();
+      });
+      window.addEventListener('pagehide', () => bgm.stop());
+      window.addEventListener('beforeunload', () => bgm.stop());
+      window.addEventListener('blur', () => {
+        bgm.windowBlurred = true;
+        bgm.stop();
+      });
+      window.addEventListener('focus', () => {
+        bgm.windowBlurred = false;
+        bgm.tick();
+      });
 
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initGame);
