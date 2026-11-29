@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NEON BREAKER 1000</string>
+
+    <!--
+      ============================================================================
+      AdMob IDs — the ONLY place to edit before shipping a production build.
+      The three values below are Google's official TEST ids (they never earn money
+      and never serve real ads). Replace all three with your own AdMob ids from
+      https://apps.admob.com → 앱 → 광고 단위:
+          admob_app_id               : 앱 ID  (ca-app-pub-XXXXXXXX~YYYYYYY)
+          admob_banner_unit_id       : 배너 광고 단위 (ca-app-pub-XXXXXXXX/NNNNNNNNNN)
+          admob_interstitial_unit_id : 전면 광고 단위 (ca-app-pub-XXXXXXXX/NNNNNNNNNN)
+      Nothing else in the project needs to change.
+      ============================================================================
+    -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="admob_banner_unit_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
+    <string name="admob_interstitial_unit_id" translatable="false">ca-app-pub-3940256099942544/1033173712</string>
+</resources>

@@ -1,0 +1,25 @@
+# Built by Gradle / Android Studio
+*.iml
+.gradle/
+build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+.cxx/
+release/
+output-metadata.json
+
+# IDE
+.idea/
+*.hprof
+
+# Signing material — never commit these
+*.jks
+*.keystore
+keystore.properties
+release.keystore
+
+# OS
+.DS_Store
+Thumbs.db

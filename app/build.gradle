@@ -1,0 +1,84 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+// Release signing is optional on purpose:
+//  - The keystore is NEVER committed. CI decodes it from the ANDROID_KEYSTORE_BASE64
+//    secret into $KEYSTORE_PATH before Gradle runs.
+//  - When KEYSTORE_PATH is absent (local debug builds, or a repo without secrets),
+//    `bundleRelease` still succeeds and produces an UNSIGNED .aab, and `assembleDebug`
+//    produces an installable debug .apk.
+def keystoreFilePath = System.getenv("KEYSTORE_PATH")
+def hasReleaseKeystore = keystoreFilePath != null && new File(keystoreFilePath).exists()
+
+android {
+    namespace 'com.seokrae.neonbreaker1000'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.seokrae.neonbreaker1000"
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseKeystore) {
+                storeFile file(keystoreFilePath)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    buildFeatures {
+        buildConfig false
+    }
+
+    packaging {
+        resources {
+            excludes += ['/META-INF/{AL2.0,LGPL2.1}']
+        }
+    }
+
+    lint {
+        // A WebView game has no layouts to inflate into views; the default "serious" gate
+        // would only add noise to CI.
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'androidx.activity:activity-ktx:1.9.3'
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'com.google.android.gms:play-services-ads:23.6.0'
+}

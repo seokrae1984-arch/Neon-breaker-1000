@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Three neon bricks -->
+    <path
+        android:fillColor="#22D3EE"
+        android:pathData="M27,34h15v7h-15z" />
+    <path
+        android:fillColor="#A855F7"
+        android:pathData="M46.5,34h15v7h-15z" />
+    <path
+        android:fillColor="#E879F9"
+        android:pathData="M66,34h15v7h-15z" />
+
+    <!-- Ball -->
+    <path
+        android:fillColor="#E879F9"
+        android:pathData="M47,52a7,7 0 1,1 14,0a7,7 0 1,1 -14,0" />
+
+    <!-- Paddle -->
+    <path
+        android:fillColor="#22D3EE"
+        android:pathData="M30,72h48a4,4 0 0 1 4,4v4a4,4 0 0 1 -4,4h-48a4,4 0 0 1 -4,-4v-4a4,4 0 0 1 4,-4z" />
+</vector>

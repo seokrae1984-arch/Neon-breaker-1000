@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootLayout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/neon_background">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- Game surface. The WebView is pinned above the banner so nothing overlaps. -->
+        <FrameLayout
+            android:id="@+id/webViewContainer"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <WebView
+                android:id="@+id/gameWebView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@color/neon_background"
+                android:scrollbars="none" />
+        </FrameLayout>
+
+        <!-- Native AdMob anchored banner (added by MainActivity once the ads SDK is ready). -->
+        <FrameLayout
+            android:id="@+id/adContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="50dp"
+            android:background="@color/neon_banner_background" />
+    </LinearLayout>
+
+</FrameLayout>

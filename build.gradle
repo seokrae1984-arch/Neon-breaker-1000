@@ -1,0 +1,6 @@
+// NEON BREAKER 1000 — root build script
+// Plugin versions are pinned so the GitHub Actions build is reproducible.
+plugins {
+    id 'com.android.application' version '8.7.3' apply false
+    id 'org.jetbrains.kotlin.android' version '2.0.21' apply false
+}
