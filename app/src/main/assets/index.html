@@ -122,6 +122,9 @@
         <div id="hudLives" class="flex items-center gap-0.5 px-2 py-1 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-400 text-xs" title="Remaining Lives">
           ❤️❤️❤️
         </div>
+        <button id="shopBtn" type="button" class="p-2 rounded-lg bg-fuchsia-500/15 border border-fuchsia-400/50 text-fuchsia-200 hover:border-fuchsia-300 active:scale-95 transition" title="Booster Shop" aria-label="Booster Shop">
+          <span class="text-base leading-none">🛒</span>
+        </button>
         <button id="muteBtn" type="button" class="p-2 rounded-lg bg-slate-900 border border-slate-700/80 text-slate-200 hover:border-cyan-400/50 active:scale-95 transition" title="Toggle Sound" aria-label="Toggle Sound">
           <svg id="iconSoundOn" class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
@@ -143,9 +146,17 @@
     <main id="canvasContainer" class="relative flex-1 w-full overflow-hidden">
       <canvas id="gameCanvas"></canvas>
 
+      <!-- Pixel Dot Bonus stage banner (non-blocking, auto-hides) -->
+      <div id="dotBonusBanner" style="position:absolute;left:0;right:0;top:15%;z-index:15;display:flex;flex-direction:column;align-items:center;pointer-events:none;opacity:0;transform:translateY(-10px) scale(0.96);transition:opacity 260ms ease, transform 320ms cubic-bezier(.2,1.5,.4,1);">
+        <div style="padding:9px 16px;border-radius:14px;background:rgba(3,7,18,0.88);border:2px solid rgba(232,121,249,0.85);box-shadow:0 0 26px rgba(232,121,249,0.55),0 0 60px rgba(34,211,238,0.28);text-align:center;">
+          <div style="font-family:Orbitron,sans-serif;font-size:15px;line-height:1.15;font-weight:900;letter-spacing:0.13em;color:#f0abfc;text-shadow:0 0 10px rgba(232,121,249,0.95),0 0 22px rgba(34,211,238,0.65);">⚡ DOT BONUS STAGE</div>
+          <div id="dotBonusSub" style="margin-top:3px;font-family:Rajdhani,sans-serif;font-size:10.5px;font-weight:700;letter-spacing:0.09em;color:#a5f3fc;">PIXEL ROCKET · CHAIN REACTION</div>
+        </div>
+      </div>
+
       <!-- Main Menu / Pause / Stage Clear / Game Over Modal -->
       <div id="overlayModal" class="absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-5 z-20">
-        <div class="glass-panel rounded-2xl p-6 w-full max-w-sm text-center relative overflow-hidden">
+        <div class="glass-panel rounded-2xl p-6 w-full max-w-sm text-center relative max-h-full overflow-y-auto overflow-x-hidden">
           <div class="absolute -top-12 -left-12 w-32 h-32 bg-cyan-500/20 rounded-full blur-2xl pointer-events-none"></div>
           <div class="absolute -bottom-12 -right-12 w-32 h-32 bg-fuchsia-500/20 rounded-full blur-2xl pointer-events-none"></div>
 
@@ -190,6 +201,9 @@
             </button>
             <button id="secondaryActionBtn" type="button" class="w-full py-2.5 rounded-xl bg-slate-900/95 hover:bg-slate-800 border border-slate-700 text-slate-200 font-arcade text-xs font-bold tracking-wider uppercase transition">
               STAGE SELECT (1 - 1000)
+            </button>
+            <button id="overlayShopBtn" type="button" class="w-full py-2 rounded-xl bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-400/45 text-fuchsia-100 font-arcade text-[11px] font-bold tracking-wider uppercase transition">
+              🛒 BOOSTER SHOP · <span id="overlayPoints">1,500</span> PT
             </button>
           </div>
         </div>
@@ -256,12 +270,51 @@
           <div id="stageGrid" class="stage-scroll grid grid-cols-5 gap-2 overflow-y-auto py-3 pr-1 flex-1 content-start"></div>
         </div>
       </div>
+
+      <!-- Booster Shop Modal (points -> real in-run boosts) -->
+      <div id="shopModal" class="absolute inset-0 bg-slate-950/95 backdrop-blur-md hidden flex-col p-4 z-50">
+        <div class="glass-panel rounded-2xl p-4 flex flex-col h-full">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800 shrink-0 gap-2">
+            <div>
+              <h2 class="font-arcade text-base font-black text-white tracking-wider">🛒 BOOSTER SHOP</h2>
+              <p class="text-[11px] text-slate-400 leading-snug">
+                Earn PT with every brick you smash and every stage you clear.
+              </p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <div class="px-2.5 py-1 rounded-lg bg-amber-400/15 border border-amber-400/50">
+                <span id="shopPoints" class="font-arcade text-sm font-black text-amber-300">0</span>
+                <span class="font-arcade text-[10px] text-amber-200/80">PT</span>
+              </div>
+              <button id="closeShopBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 font-arcade text-xs font-bold shrink-0">
+                CLOSE ✕
+              </button>
+            </div>
+          </div>
+
+          <div id="shopList" class="stage-scroll flex-1 overflow-y-auto py-3 pr-1 flex flex-col gap-2.5 content-start"></div>
+
+          <p class="text-[10px] text-slate-500 leading-snug pt-2 border-t border-slate-800 shrink-0">
+            ⚡ ×3 BALL / 📏 LONG: buy → equip → used automatically when the next stage starts.
+            🛡️ SHIELD arms as soon as you buy it. 💥 METEOR charges stay until you fire them in-game.
+          </p>
+        </div>
+      </div>
+
+      <!-- In-stage Meteor Laser trigger -->
+      <button id="meteorBtn" type="button" class="absolute right-3 z-10 hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/30 border-2 border-rose-400 text-rose-100 shadow-lg shadow-rose-500/40 font-arcade text-xs font-black active:scale-95 transition" style="bottom: 58px;" title="Meteor Laser" aria-label="Meteor Laser">
+        <span class="text-base leading-none">💥</span>
+        <span id="meteorCount" class="text-white">1</span>
+      </button>
     </main>
 
     <!-- Status Strip -->
-    <div class="px-3 py-1 bg-slate-950 border-t border-slate-800/90 flex items-center justify-between text-[11px] text-slate-400 shrink-0">
+    <div class="px-3 py-1 bg-slate-950 border-t border-slate-800/90 flex items-center justify-between gap-2 text-[11px] text-slate-400 shrink-0">
       <span id="stageThemeLabel" class="truncate text-cyan-300 font-semibold">STAGE 1 · SECTOR 01: NEON DAWN · CYBER WALL</span>
-      <span id="speedIndicator" class="font-arcade text-[10px] text-fuchsia-300">SPEED 1.00x</span>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="font-arcade text-[10px] text-amber-300/90"><span id="hudPoints">1,500</span> PT</span>
+        <span id="speedIndicator" class="font-arcade text-[10px] text-fuchsia-300">SPEED 1.00x</span>
+      </div>
     </div>
 
     <!-- Android build: the AdMob banner is a native AdView placed below this WebView
@@ -316,6 +369,16 @@
       const jumpStageBtn = document.getElementById('jumpStageBtn');
       const unlockAllToggleBtn = document.getElementById('unlockAllToggleBtn');
 
+      const shopModal = document.getElementById('shopModal');
+      const shopListEl = document.getElementById('shopList');
+      const shopBtn = document.getElementById('shopBtn');
+      const overlayShopBtn = document.getElementById('overlayShopBtn');
+      const closeShopBtn = document.getElementById('closeShopBtn');
+      const meteorBtn = document.getElementById('meteorBtn');
+      const meteorCountEl = document.getElementById('meteorCount');
+      const dotBonusBanner = document.getElementById('dotBonusBanner');
+      const dotBonusSub = document.getElementById('dotBonusSub');
+
       // --- 3. Safe Storage & Save Progress ---
       const STORAGE_KEY = 'neon_breaker_1000_en_v2';
       const saveData = {
@@ -367,6 +430,322 @@
         }
         saveData.selectedStage = clamped;
         persistSaveData();
+      }
+
+      // --- 3b. Points Wallet & Booster Shop Storage ---
+      const POINTS_KEY = 'nb_points';
+      const BOOSTER_KEY = 'nb_boosters';
+      const WELCOME_POINTS = 1500;
+      const BOOSTER_ITEMS = [
+        { id: 'multi',  icon: '⚡', name: 'TRIPLE BALL START', price: 6000,  tag: 'X3',     desc: 'Begin the stage with three balls instead of one.' },
+        { id: 'long',   icon: '📏', name: 'LONG PADDLE START', price: 5000,  tag: 'LONG',   desc: 'Begin the stage with the expanded LONG paddle.' },
+        { id: 'shield', icon: '🛡️', name: 'FLOOR SHIELD',      price: 8000,  tag: '1 HIT',  desc: 'A neon shield under the paddle bounces one falling ball back.' },
+        { id: 'meteor', icon: '💥', name: 'METEOR LASER',      price: 10000, tag: 'CHARGE', desc: 'Tap the 💥 button in play to wipe the lowest brick row.' }
+      ];
+
+      let playerPoints = 0;
+      const boosterStock = { multi: 0, long: 0, shield: 0, meteor: 0 };
+      const boosterEquip = { multi: false, long: false, shield: false };
+      let shieldActive = false;
+      let shieldFlashTimer = 0;
+      let meteorFlashTimer = 0;
+      let shopReturnToPlay = false;
+      let lastPointsWrite = 0;
+
+      function loadShopData() {
+        try {
+          if (!window.localStorage) return;
+          const rawPoints = window.localStorage.getItem(POINTS_KEY);
+          if (rawPoints === null) {
+            playerPoints = WELCOME_POINTS; // first launch welcome bonus
+            window.localStorage.setItem(POINTS_KEY, String(playerPoints));
+          } else {
+            const n = parseInt(rawPoints, 10);
+            playerPoints = Number.isNaN(n) ? 0 : Math.max(0, n);
+          }
+          const rawBoosters = window.localStorage.getItem(BOOSTER_KEY);
+          if (rawBoosters) {
+            const parsed = JSON.parse(rawBoosters);
+            if (parsed && parsed.stock) {
+              ['multi', 'long', 'shield', 'meteor'].forEach((key) => {
+                if (typeof parsed.stock[key] === 'number') {
+                  boosterStock[key] = Math.max(0, Math.floor(parsed.stock[key]));
+                }
+              });
+            }
+            if (parsed && parsed.equip) {
+              ['multi', 'long', 'shield'].forEach((key) => {
+                boosterEquip[key] = !!parsed.equip[key] && boosterStock[key] > 0;
+              });
+            }
+          }
+        } catch (err) {
+          // Ignore storage access restrictions
+        }
+      }
+
+      function persistPoints() {
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem(POINTS_KEY, String(Math.max(0, Math.floor(playerPoints))));
+          }
+        } catch (err) {
+          // Ignore storage access restrictions
+        }
+      }
+
+      function persistBoosters() {
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem(BOOSTER_KEY, JSON.stringify({ stock: boosterStock, equip: boosterEquip }));
+          }
+        } catch (err) {
+          // Ignore storage access restrictions
+        }
+      }
+
+      function flushPoints(force) {
+        const nowMs = Date.now();
+        if (!force && nowMs - lastPointsWrite < 1500) return;
+        lastPointsWrite = nowMs;
+        persistPoints();
+      }
+
+      function addPoints(amount) {
+        if (!amount) return;
+        playerPoints = Math.max(0, playerPoints + amount);
+        refreshPointLabels();
+        flushPoints(false);
+      }
+
+      function refreshPointLabels() {
+        const text = playerPoints.toLocaleString();
+        ['hudPoints', 'overlayPoints', 'shopPoints'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = text;
+        });
+      }
+
+      function boosterOwnedLabel(item) {
+        if (item.id === 'meteor') {
+          return boosterStock.meteor > 0
+            ? `${boosterStock.meteor} charge${boosterStock.meteor > 1 ? 's' : ''} ready · fire with 💥`
+            : 'No charges';
+        }
+        if (item.id === 'shield') {
+          const parts = [];
+          if (shieldActive) parts.push('ARMED — one save loaded');
+          if (boosterStock.shield > 0) parts.push(`${boosterStock.shield} spare in stock`);
+          return parts.length ? parts.join(' · ') : 'Not armed';
+        }
+        const owned = boosterStock[item.id] || 0;
+        if (boosterEquip[item.id]) return `EQUIPPED · ${owned} in stock · used at next stage start`;
+        return owned > 0 ? `${owned} in stock · tap EQUIP` : 'No stock';
+      }
+
+      function renderShop() {
+        refreshPointLabels();
+        if (!shopListEl) return;
+        shopListEl.innerHTML = '';
+
+        BOOSTER_ITEMS.forEach((item) => {
+          const owned = boosterStock[item.id] || 0;
+          const equipped = !!boosterEquip[item.id];
+          const canBuy = playerPoints >= item.price;
+          const live = (item.id === 'shield' && shieldActive) || (item.id === 'meteor' && owned > 0);
+
+          const row = document.createElement('div');
+          row.className = 'rounded-xl border p-3 flex flex-col gap-2 bg-slate-900/85 ' +
+            ((equipped || live) ? 'border-cyan-400/60 shadow-md shadow-cyan-500/20' : 'border-slate-700/80');
+
+          const equipBtn = (item.id === 'multi' || item.id === 'long')
+            ? '<button type="button" data-equip="' + item.id + '" class="px-2.5 py-1.5 rounded-lg font-arcade text-[10px] font-bold border transition ' +
+              (equipped ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-slate-800 text-slate-300 border-slate-600') +
+              (owned > 0 ? '' : ' opacity-40') + '" ' + (owned > 0 ? '' : 'disabled') + '>' +
+              (equipped ? 'EQUIPPED' : 'EQUIP') + '</button>'
+            : '';
+
+          row.innerHTML =
+            '<div class="flex items-start gap-2.5">' +
+              '<div class="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-600 flex items-center justify-center text-xl shrink-0">' + item.icon + '</div>' +
+              '<div class="flex-1 min-w-0">' +
+                '<div class="flex items-center gap-1.5">' +
+                  '<span class="font-arcade text-[11px] font-black text-white tracking-wide">' + item.name + '</span>' +
+                  '<span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-arcade text-[8px] text-slate-300">' + item.tag + '</span>' +
+                '</div>' +
+                '<p class="text-[11px] text-slate-400 leading-snug mt-0.5">' + item.desc + '</p>' +
+                '<p class="text-[10px] font-bold mt-1 ' + ((equipped || live) ? 'text-cyan-300' : 'text-slate-500') + '">' + boosterOwnedLabel(item) + '</p>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<span class="font-arcade text-xs font-black ' + (canBuy ? 'text-amber-300' : 'text-slate-600') + '">' + item.price + ' PT</span>' +
+              '<div class="flex items-center gap-1.5">' + equipBtn +
+                '<button type="button" data-buy="' + item.id + '" class="px-3 py-1.5 rounded-lg font-arcade text-[10px] font-black tracking-wider uppercase transition ' +
+                (canBuy ? 'neon-btn text-white' : 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed') + '" ' +
+                (canBuy ? '' : 'disabled') + '>BUY</button>' +
+              '</div>' +
+            '</div>';
+
+          shopListEl.appendChild(row);
+        });
+
+        shopListEl.querySelectorAll('[data-buy]').forEach((btn) => {
+          btn.addEventListener('click', () => buyBooster(btn.getAttribute('data-buy')));
+        });
+        shopListEl.querySelectorAll('[data-equip]').forEach((btn) => {
+          btn.addEventListener('click', () => toggleBoosterEquip(btn.getAttribute('data-equip')));
+        });
+      }
+
+      function buyBooster(id) {
+        const item = BOOSTER_ITEMS.find((b) => b.id === id);
+        if (!item) return;
+        if (playerPoints < item.price) {
+          sfx.denied();
+          return;
+        }
+        playerPoints -= item.price;
+        boosterStock[id] = (boosterStock[id] || 0) + 1;
+
+        if (id === 'multi' || id === 'long') {
+          boosterEquip[id] = true; // equip right away so the next stage start uses it
+        } else if (id === 'shield' && !shieldActive) {
+          boosterStock.shield = Math.max(0, boosterStock.shield - 1);
+          shieldActive = true;
+        }
+
+        sfx.purchase();
+        flushPoints(true);
+        persistBoosters();
+        renderShop();
+        refreshMeteorButton();
+      }
+
+      function toggleBoosterEquip(id) {
+        if (!boosterStock[id]) return;
+        boosterEquip[id] = !boosterEquip[id];
+        persistBoosters();
+        renderShop();
+        sfx.uiClick();
+      }
+
+      function openShop() {
+        shopReturnToPlay = (gameState === GAME_STATE.PLAYING);
+        if (shopReturnToPlay) gameState = GAME_STATE.PAUSED;
+        if (shopModal) {
+          shopModal.classList.remove('hidden');
+          shopModal.classList.add('flex');
+        }
+        renderShop();
+        refreshMeteorButton();
+        bgm.stop();
+      }
+
+      function closeShop() {
+        if (shopModal) {
+          shopModal.classList.add('hidden');
+          shopModal.classList.remove('flex');
+        }
+        if (shopReturnToPlay) {
+          shopReturnToPlay = false;
+          const pauseOverlayUp = overlayModal && !overlayModal.classList.contains('hidden');
+          if (!pauseOverlayUp) gameState = GAME_STATE.PLAYING;
+        }
+        refreshMeteorButton();
+      }
+
+      let meteorBtnShown = null;
+      function refreshMeteorButton() {
+        if (!meteorBtn) return;
+        const show = gameState === GAME_STATE.PLAYING && boosterStock.meteor > 0 &&
+          !(shopModal && !shopModal.classList.contains('hidden'));
+        if (meteorBtnShown !== show) {
+          meteorBtnShown = show;
+          meteorBtn.classList.toggle('hidden', !show);
+          meteorBtn.classList.toggle('flex', show);
+        }
+        if (meteorCountEl && meteorCountEl.textContent !== String(boosterStock.meteor)) {
+          meteorCountEl.textContent = String(boosterStock.meteor);
+        }
+      }
+
+      // Consumes equipped boosters at the moment a stage begins.
+      function applyStageBoosters() {
+        let used = false;
+
+        if (boosterEquip.multi && boosterStock.multi > 0) {
+          boosterStock.multi -= 1;
+          if (boosterStock.multi <= 0) boosterEquip.multi = false;
+          const seed = balls[0];
+          if (seed) {
+            seed.offsetX = -14;
+            balls.push(
+              { x: seed.x - 14, y: seed.y, r: seed.r, vx: 0, vy: 0, stuck: true, offsetX: 0, trail: [] },
+              { x: seed.x + 14, y: seed.y, r: seed.r, vx: 0, vy: 0, stuck: true, offsetX: 14, trail: [] }
+            );
+          }
+          addFloatingText(W / 2, H * 0.56, '⚡ TRIPLE BALL START', '#22d3ee');
+          used = true;
+        }
+
+        if (boosterEquip.long && boosterStock.long > 0) {
+          boosterStock.long -= 1;
+          if (boosterStock.long <= 0) boosterEquip.long = false;
+          paddle.boostLong = true;
+          paddle.longTimer = 9999;
+          paddle.width = Math.min(W * 0.48, paddle.baseWidth * 1.55);
+          addFloatingText(W / 2, H * 0.62, '📏 LONG PADDLE START', '#34d399');
+          used = true;
+        }
+
+        if (!shieldActive && boosterStock.shield > 0) {
+          boosterStock.shield -= 1;
+          shieldActive = true;
+          used = true;
+        }
+
+        if (used) persistBoosters();
+        refreshMeteorButton();
+        refreshPointLabels();
+      }
+
+      function shieldLineY() {
+        return Math.min(H - 8, paddle.y + 34);
+      }
+
+      // Wipes every breakable brick in the lowest occupied row.
+      function fireMeteorLaser() {
+        if (gameState !== GAME_STATE.PLAYING || boosterStock.meteor <= 0) return;
+        const breakable = bricks.filter((b) => !b.unbreakable);
+        if (!breakable.length) return;
+
+        let lowest = -Infinity;
+        breakable.forEach((b) => { if (b.y > lowest) lowest = b.y; });
+        const row = breakable.filter((b) => Math.abs(b.y - lowest) < 12);
+        if (!row.length) return;
+
+        boosterStock.meteor -= 1;
+        persistBoosters();
+
+        sfx.meteorLaser();
+        triggerShake(0.24, 7.5);
+        meteorFlashTimer = 0.45;
+
+        let gain = 0;
+        row.forEach((br) => {
+          const style = getBrickStyle(br.maxHp);
+          const cx = br.x + br.w / 2;
+          const cy = br.y + br.h / 2;
+          spawnParticles(cx, cy, style.glow, 10);
+          spawnParticles(cx, cy, '#fbbf24', 6);
+          spawnShockwave(cx, cy, '#fbbf24', 34);
+          gain += 100 * Math.max(1, br.maxHp);
+          const idx = bricks.indexOf(br);
+          if (idx >= 0) bricks.splice(idx, 1);
+        });
+        addScore(gain);
+        addFloatingText(W / 2, H * 0.34, '💥 METEOR LASER!', '#fbbf24');
+        refreshMeteorButton();
       }
 
       // --- 4. Web Audio Sound Effects (Guarded) ---
@@ -467,6 +846,49 @@
           [330, 293.66, 261.63, 196].forEach((n, idx) => {
             setTimeout(() => this.playTone(n, 'sawtooth', 0.22, 0.16), idx * 135);
           });
+        }
+
+        // --- Booster shop & in-run booster sounds (all self-synthesised) ---
+        purchase() {
+          this.init();
+          if (this.muted || !this.ctx) return;
+          const t = this.ctx.currentTime;
+          this.toneAt(t, 880, 1174.66, 'triangle', 0.09, 0.17);
+          this.toneAt(t + 0.07, 1174.66, 1567.98, 'triangle', 0.10, 0.16);
+          this.toneAt(t + 0.14, 1567.98, 2093, 'sine', 0.18, 0.13);
+        }
+
+        uiClick() {
+          this.init();
+          if (this.muted || !this.ctx) return;
+          const t = this.ctx.currentTime;
+          this.toneAt(t, 660, 880, 'triangle', 0.05, 0.09);
+        }
+
+        denied() {
+          this.init();
+          if (this.muted || !this.ctx) return;
+          const t = this.ctx.currentTime;
+          this.toneAt(t, 240, 170, 'square', 0.10, 0.09);
+          this.toneAt(t + 0.09, 200, 140, 'square', 0.10, 0.08);
+        }
+
+        shieldBounce() {
+          this.init();
+          if (this.muted || !this.ctx) return;
+          const t = this.ctx.currentTime;
+          this.toneAt(t, 680, 190, 'sine', 0.26, 0.24);
+          this.toneAt(t, 1560, 2400, 'triangle', 0.11, 0.10);
+          this.toneAt(t + 0.035, 2340, 3120, 'sine', 0.12, 0.07);
+        }
+
+        meteorLaser() {
+          this.init();
+          if (this.muted || !this.ctx) return;
+          const t = this.ctx.currentTime;
+          this.toneAt(t, 1900, 170, 'sawtooth', 0.26, 0.22);
+          this.toneAt(t, 900, 80, 'square', 0.16, 0.26);
+          this.toneAt(t + 0.02, 130, 38, 'sine', 0.34, 0.28);
         }
       }
 
@@ -662,6 +1084,8 @@
           if (overlay && !overlay.classList.contains('hidden')) return false;
           const stageModal = document.getElementById('stageModal');
           if (stageModal && !stageModal.classList.contains('hidden')) return false;
+          const shopPanel = document.getElementById('shopModal');
+          if (shopPanel && !shopPanel.classList.contains('hidden')) return false;
           return true;
         }
 
@@ -1008,6 +1432,9 @@
       }
 
       function getStageThemeName(stage) {
+        if (isDotBonusStage(stage)) {
+          return `STAGE ${stage} · ⚡ DOT BONUS · PIXEL ${DOT_ART_NAMES[getDotArtIndex(stage)]}`;
+        }
         const sec = getSectorForStage(stage);
         const isApex = stage % 25 === 0;
         const isBoss = stage % 10 === 0;
@@ -1018,6 +1445,181 @@
         const label = isApex ? `APEX ${stage}` : (isBoss ? `BOSS ${stage}` : `STAGE ${stage}`);
         const pat = isBoss ? 'CORE FORTRESS' : patterns[stage % patterns.length];
         return `${label} · ${sec.name} · ${pat}`;
+      }
+
+      // --- 6b. PIXEL DOT BONUS STAGE ---
+      // Stage 3 plus every 5th stage (5, 10, 15, ...) becomes a dense mini-dot wall:
+      // 16-18 square tiles wide, 16-20 tall, two narrow vertical channels the balls can
+      // slip through, and a pixel-art silhouette drawn in a bright accent colour.
+      const DOT_BONUS_STEP = 5;
+      const DOT_ART_NAMES = ['ROCKET', 'HEART', 'CROWN', 'INVADER'];
+      const DOT_ACCENTS = [
+        { fill: '#f472b6', edge: 'rgba(251,207,232,0.9)', glow: '#ec4899' }, // ROCKET
+        { fill: '#fb7185', edge: 'rgba(255,228,230,0.9)', glow: '#f43f5e' }, // HEART
+        { fill: '#fbbf24', edge: 'rgba(254,243,199,0.9)', glow: '#f59e0b' }, // CROWN
+        { fill: '#c084fc', edge: 'rgba(233,213,255,0.9)', glow: '#a855f7' }  // INVADER
+      ];
+      const DOT_BANDS = [
+        { fill: '#0891b2', edge: 'rgba(103,232,249,0.55)', glow: '#22d3ee' },
+        { fill: '#0d9488', edge: 'rgba(94,234,212,0.55)',  glow: '#2dd4bf' },
+        { fill: '#4338ca', edge: 'rgba(165,180,252,0.55)', glow: '#818cf8' }
+      ];
+
+      function isDotBonusStage(stage) {
+        const s = Math.min(1000, Math.max(1, Math.floor(stage || 1)));
+        return s === 3 || s % DOT_BONUS_STEP === 0;
+      }
+
+      function getDotArtIndex(stage) {
+        const s = Math.max(1, Math.floor(stage || 1));
+        return Math.floor(s / DOT_BONUS_STEP) % DOT_ART_NAMES.length;
+      }
+
+      // Non-blocking "⚡ DOT BONUS STAGE" banner shown for a couple of seconds at stage start.
+      let dotBannerTimer = null;
+      function showDotBonusBanner(stage) {
+        if (!dotBonusBanner) return;
+        if (dotBonusSub) {
+          dotBonusSub.textContent = `PIXEL ${DOT_ART_NAMES[getDotArtIndex(stage)]} · X3 BALLS → CHAIN REACTION`;
+        }
+        dotBonusBanner.style.opacity = '1';
+        dotBonusBanner.style.transform = 'translateY(0) scale(1)';
+        if (dotBannerTimer) clearTimeout(dotBannerTimer);
+        dotBannerTimer = setTimeout(() => {
+          if (!dotBonusBanner) return;
+          dotBonusBanner.style.opacity = '0';
+          dotBonusBanner.style.transform = 'translateY(-10px) scale(0.96)';
+        }, 2400);
+      }
+
+      function hideDotBonusBanner() {
+        if (!dotBonusBanner) return;
+        if (dotBannerTimer) {
+          clearTimeout(dotBannerTimer);
+          dotBannerTimer = null;
+        }
+        dotBonusBanner.style.opacity = '0';
+        dotBonusBanner.style.transform = 'translateY(-10px) scale(0.96)';
+      }
+
+      // Silhouette test in normalised cell space (u: 0 left -> 1 right, v: 0 top -> 1 bottom).
+      // Keeping it analytic means the same art scales to any 16-18 x 16-20 grid.
+      const DOT_ROCKET = [
+        '.....#.....',
+        '....###....',
+        '....###....',
+        '...#####...',
+        '...#####...',
+        '...#####...',
+        '...#...#...',
+        '...#...#...',
+        '...#####...',
+        '...#####...',
+        '...#####...',
+        '..#######..',
+        '..#######..',
+        '.##.###.##.',
+        '###..#..###',
+        '.....#.....'
+      ];
+      const DOT_INVADER = [
+        '..#.....#..',
+        '...#...#...',
+        '..#######..',
+        '.##.###.##.',
+        '###########',
+        '#.#######.#',
+        '#.#.....#.#',
+        '...##.##...'
+      ];
+
+      // Samples a hand-drawn mask inside the normalised box [u0,u1] x [v0,v1].
+      function dotMaskPixel(mask, u, v, u0, u1, v0, v1) {
+        const mh = mask.length;
+        const mw = mask[0].length;
+        const col = Math.round(((u - u0) / (u1 - u0)) * (mw - 1));
+        const row = Math.round(((v - v0) / (v1 - v0)) * (mh - 1));
+        if (col < 0 || col > mw - 1 || row < 0 || row > mh - 1) return false;
+        return mask[row].charAt(col) === '#';
+      }
+
+      function isDotArtPixel(artIndex, u, v) {
+        const dx = u - 0.5;
+
+        if (artIndex === 0) { // ROCKET
+          return dotMaskPixel(DOT_ROCKET, u, v, 0.22, 0.78, 0.05, 0.88);
+        }
+
+        if (artIndex === 1) { // HEART (two lobes + point)
+          const lobeY = v - 0.34;
+          if (dx < 0 && (dx + 0.155) * (dx + 0.155) + lobeY * lobeY <= 0.023) return true;
+          if (dx >= 0 && (dx - 0.155) * (dx - 0.155) + lobeY * lobeY <= 0.023) return true;
+          if (v >= 0.34 && v <= 0.80) {
+            const t = (0.80 - v) / 0.46;
+            if (Math.abs(dx) <= 0.30 * t + 0.02) return true;
+          }
+          return false;
+        }
+
+        if (artIndex === 2) { // CROWN
+          if (Math.abs(dx) > 0.31) return false;
+          if (v >= 0.62 && v <= 0.82) return true;
+          if (v >= 0.26 && v < 0.62) {
+            const peaks = [-0.23, 0, 0.23];
+            let d = 1;
+            for (let i = 0; i < peaks.length; i++) d = Math.min(d, Math.abs(dx - peaks[i]));
+            return d <= 0.02 + ((v - 0.26) / 0.36) * 0.105;
+          }
+          return false;
+        }
+
+        // SPACE INVADER: iconic 11 x 8 arcade silhouette.
+        return dotMaskPixel(DOT_INVADER, u, v, 0.18, 0.82, 0.28, 0.72);
+      }
+
+      // Dense dot wall: two 1-tile vertical channels at the sides give the balls a way in.
+      function buildDotBonusStage(stage) {
+        bricks = [];
+        const safeW = Math.max(260, W);
+        const padX = 8;
+        const topOffset = 40;
+        const gap = 1.6;
+        const cols = Math.max(16, Math.min(18, Math.round((safeW - padX * 2) / 22)));
+        const tileW = (safeW - padX * 2 - gap * (cols - 1)) / cols;
+        const availH = Math.max(300, H - 132); // never reach the paddle lane
+        const rows = Math.max(16, Math.min(20, Math.floor((availH + gap) / (tileW + gap))));
+        const tile = Math.max(12, Math.min(tileW, (availH - gap * (rows - 1)) / rows));
+        const artIndex = getDotArtIndex(stage);
+        const channelA = Math.max(1, Math.round(cols * 0.10));
+        const channelB = Math.min(cols - 2, Math.round(cols * 0.90) - 1);
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (c === channelA || c === channelB) continue;
+            const u = cols === 1 ? 0.5 : c / (cols - 1);
+            const v = rows === 1 ? 0.5 : r / (rows - 1);
+            const accent = isDotArtPixel(artIndex, u, v);
+            const frame = (r === 0 || r === rows - 1 || c === 0 || c === cols - 1);
+            const hp = (frame && (r + c) % 5 === 0) ? 2 : 1; // only part of the frame is armoured
+            bricks.push({
+              x: padX + c * (tile + gap),
+              y: topOffset + r * (tile + gap),
+              w: tile,
+              h: tile,
+              hp: hp,
+              maxHp: hp,
+              unbreakable: false,
+              dot: true,
+              accent: accent,
+              band: r < rows * 0.38 ? 0 : (r < rows * 0.72 ? 1 : 2),
+              tint: artIndex
+            });
+          }
+        }
+
+        if (!bricks.length) {
+          bricks.push({ x: padX, y: topOffset, w: tile, h: tile, hp: 1, maxHp: 1, unbreakable: false, dot: true, accent: false, band: 0, tint: 0 });
+        }
       }
 
       // --- 7. Game State & Entities ---
@@ -1051,6 +1653,7 @@
         height: 14,
         speed: 560,
         longTimer: 0,
+        boostLong: false,
         targetX: null
       };
 
@@ -1108,6 +1711,10 @@
 
       function generateStageBricks(stage) {
         bricks = [];
+        if (isDotBonusStage(stage)) {
+          buildDotBonusStage(stage);
+          return;
+        }
         const safeW = Math.max(260, W);
         const safeH = Math.max(320, H);
         const isBoss = stage % 10 === 0;
@@ -1216,6 +1823,8 @@
         paddle.baseWidth = Math.max(46, Math.round(W * diff.paddleWidthRatio));
         paddle.width = paddle.baseWidth;
         paddle.longTimer = 0;
+        paddle.boostLong = false;
+        shieldFlashTimer = 0;
         paddle.x = Math.max(4, (W - paddle.width) / 2);
         paddle.y = Math.max(80, H - 34);
         paddle.targetX = null;
@@ -1255,20 +1864,29 @@
         if (W <= 0 || H <= 0) resizeCanvas();
         generateStageBricks(currentStage);
         resetPaddleAndBall();
+        applyStageBoosters();
         updateHUD();
+        flushPoints(true);
         hideOverlay();
         gameState = GAME_STATE.PLAYING;
+        refreshMeteorButton();
+        if (isDotBonusStage(currentStage)) {
+          showDotBonusBanner(currentStage);
+        } else {
+          hideDotBonusBanner();
+        }
       }
 
       function launchStuckBalls() {
         const diff = getStageDifficulty(currentStage);
-        balls.forEach(b => {
-          if (b.stuck) {
-            b.stuck = false;
-            const angle = -Math.PI / 2 + (Math.random() * 0.44 - 0.22);
-            b.vx = Math.cos(angle) * diff.baseBallSpeed;
-            b.vy = Math.sin(angle) * diff.baseBallSpeed;
-          }
+        const stuck = balls.filter(b => b.stuck);
+        const count = stuck.length;
+        stuck.forEach((b, idx) => {
+          b.stuck = false;
+          const spread = count > 1 ? (idx - (count - 1) / 2) * 0.34 : 0;
+          const angle = -Math.PI / 2 + spread + (Math.random() * 0.1 - 0.05);
+          b.vx = Math.cos(angle) * diff.baseBallSpeed;
+          b.vy = Math.sin(angle) * diff.baseBallSpeed;
         });
         sfx.paddleHit();
       }
@@ -1276,17 +1894,26 @@
       // --- 8. Power-Ups & Effects ---
       function spawnCapsule(x, y) {
         const diff = getStageDifficulty(currentStage);
-        if (Math.random() > diff.dropChance) return;
+        const dotBonus = isDotBonusStage(currentStage);
+        if (capsules.length >= (dotBonus ? 20 : 26)) return; // cascade safety net
+        const chance = Math.min(0.6, diff.dropChance * (dotBonus ? 1.35 : 1));
+        if (Math.random() > chance) return;
 
-        const totalWeight = ITEM_TYPES.reduce((sum, item) => sum + item.weight, 0);
+        // Dot bonus stages lean on X3 so the multiple balls keep the chain reaction going.
+        const weights = dotBonus
+          ? { X3: 60, LONG: 18, POWER: 18, LIFE: 8, SLOW: 16 }
+          : null;
+        const weightOf = (item) => (weights ? (weights[item.type] || item.weight) : item.weight);
+        const totalWeight = ITEM_TYPES.reduce((sum, item) => sum + weightOf(item), 0);
         let roll = Math.random() * totalWeight;
         let chosen = ITEM_TYPES[0];
         for (const item of ITEM_TYPES) {
-          if (roll < item.weight) {
+          const w = weightOf(item);
+          if (roll < w) {
             chosen = item;
             break;
           }
-          roll -= item.weight;
+          roll -= w;
         }
 
         capsules.push({
@@ -1331,7 +1958,7 @@
           });
           balls.push(...additions);
         } else if (item.type === 'LONG') {
-          paddle.longTimer = 16;
+          paddle.longTimer = paddle.boostLong ? 9999 : 16;
           paddle.width = Math.min(W * 0.48, paddle.baseWidth * 1.55);
           addFloatingText(paddle.x + paddle.width / 2, paddle.y - 20, 'LONG PADDLE!', '#34d399');
         } else if (item.type === 'POWER') {
@@ -1381,6 +2008,7 @@
       }
 
       function addFloatingText(x, y, text, color = '#ffffff') {
+        if (floatingTexts.length >= 16) floatingTexts.shift();
         floatingTexts.push({
           x: Math.max(54, Math.min(Math.max(60, W - 54), x)),
           y,
@@ -1397,6 +2025,7 @@
 
       function addScore(points) {
         score += points;
+        if (points > 0) addPoints(points); // score and PT grow together
         if (score > saveData.bestScore) {
           saveData.bestScore = score;
           persistSaveData();
@@ -1410,6 +2039,7 @@
         if (hudBest) hudBest.textContent = saveData.bestScore.toLocaleString();
         if (hudLives) hudLives.textContent = '❤️'.repeat(Math.max(0, lives)) || '💔';
         if (stageThemeLabel) stageThemeLabel.textContent = getStageThemeName(currentStage);
+        refreshPointLabels();
       }
 
       // --- 9. Simulation Step ---
@@ -1437,6 +2067,8 @@
         if (powerTimer > 0) powerTimer -= dt;
         if (slowTimer > 0) slowTimer -= dt;
         if (shakeTime > 0) shakeTime -= dt;
+        if (shieldFlashTimer > 0) shieldFlashTimer -= dt;
+        if (meteorFlashTimer > 0) meteorFlashTimer -= dt;
 
         if (keys.left) {
           paddle.x -= paddle.speed * dt;
@@ -1465,7 +2097,7 @@
         for (let i = balls.length - 1; i >= 0; i--) {
           const b = balls[i];
           if (b.stuck) {
-            b.x = paddle.x + paddle.width / 2;
+            b.x = paddle.x + paddle.width / 2 + (b.offsetX || 0);
             b.y = paddle.y - b.r - 2;
             continue;
           }
@@ -1519,6 +2151,21 @@
             spawnParticles(b.x, paddle.y, '#38bdf8', 7);
           }
 
+          // Booster floor shield: catches the first ball that slips past the paddle.
+          if (shieldActive && b.vy > 0 && b.y + b.r >= shieldLineY()) {
+            const sy = shieldLineY();
+            b.y = sy - b.r - 1;
+            b.vy = -Math.abs(b.vy);
+            shieldActive = false;
+            shieldFlashTimer = 0.5;
+            combo = 0;
+            sfx.shieldBounce();
+            spawnParticles(b.x, sy, '#67e8f9', 16);
+            addFloatingText(b.x, sy - 26, '🛡️ SHIELD SAVE!', '#67e8f9');
+            triggerShake(0.12, 4);
+            persistBoosters();
+          }
+
           for (let j = bricks.length - 1; j >= 0; j--) {
             const br = bricks[j];
             const closestX = Math.max(br.x, Math.min(b.x, br.x + br.w));
@@ -1546,17 +2193,23 @@
               } else {
                 br.hp -= isPiercing ? 99 : 1;
                 if (br.hp <= 0) {
-                  const style = getBrickStyle(br.maxHp);
+                  const style = br.dot
+                    ? (br.accent ? DOT_ACCENTS[br.tint || 0] : DOT_BANDS[br.band || 0])
+                    : getBrickStyle(br.maxHp);
                   combo++;
-                  const gain = (100 * br.maxHp) + (combo - 1) * 20;
+                  // Tiny dot bricks are worth less than a full brick so one bonus stage
+                  // does not flood the wallet (the 10x booster prices stay meaningful).
+                  const gain = br.dot
+                    ? (30 * br.maxHp + Math.min(Math.max(0, combo - 1), 24) * 3)
+                    : ((100 * br.maxHp) + (combo - 1) * 20);
                   addScore(gain);
                   sfx.brickBreak(combo);
                   const cx = br.x + br.w / 2;
                   const cy = br.y + br.h / 2;
-                  spawnParticles(cx, cy, style.glow, 14);
-                  spawnShockwave(cx, cy, style.glow, 34);
+                  spawnParticles(cx, cy, style.glow, br.dot ? 5 : 14);
+                  if (!br.dot || combo % 3 === 0) spawnShockwave(cx, cy, style.glow, br.dot ? 20 : 34);
                   spawnCapsule(cx, cy);
-                  if (combo >= 3) {
+                  if (combo >= 3 && (!br.dot || combo % 5 === 0)) {
                     addFloatingText(cx, br.y, `${combo}x COMBO +${gain}`, '#fde047');
                   }
                   if (br.maxHp >= 4) triggerShake(0.13, 4.5);
@@ -1723,6 +2376,7 @@
 
       function render() {
         if (!ctx) return;
+        refreshMeteorButton();
         ctx.save();
         ctx.clearRect(0, 0, W, H);
 
@@ -1756,6 +2410,21 @@
         }
 
         bricks.forEach(br => {
+          if (br.dot) {
+            // Flat fill (no shadowBlur) keeps a 300+ brick dot wall at 60fps.
+            const palette = br.accent ? DOT_ACCENTS[br.tint || 0] : DOT_BANDS[br.band || 0];
+            const damaged = br.hp < br.maxHp;
+            ctx.fillStyle = damaged ? 'rgba(15,23,42,0.9)' : palette.fill;
+            ctx.fillRect(br.x, br.y, br.w, br.h);
+            ctx.strokeStyle = damaged ? 'rgba(148,163,184,0.6)' : palette.edge;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(br.x + 0.5, br.y + 0.5, br.w - 1, br.h - 1);
+            if (!damaged) {
+              ctx.fillStyle = br.accent ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.10)';
+              ctx.fillRect(br.x + br.w * 0.24, br.y + br.h * 0.24, br.w * 0.52, br.h * 0.52);
+            }
+            return;
+          }
           const style = getBrickStyle(br.hp);
           ctx.save();
           drawRoundedRect(br.x, br.y, br.w, br.h, 4);
@@ -1820,10 +2489,68 @@
           ctx.restore();
         });
 
+        // Booster floor shield line + its impact flash
+        if (shieldActive) {
+          const sy = shieldLineY();
+          const pulse = 0.55 + 0.3 * Math.sin(Date.now() / 220);
+          ctx.save();
+          ctx.strokeStyle = 'rgba(103, 232, 249, ' + pulse.toFixed(3) + ')';
+          ctx.lineWidth = 3;
+          ctx.shadowColor = '#22d3ee';
+          ctx.shadowBlur = 16;
+          ctx.beginPath();
+          ctx.moveTo(6, sy);
+          ctx.lineTo(W - 6, sy);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(232, 121, 249, 0.55)';
+          ctx.lineWidth = 1;
+          ctx.shadowBlur = 0;
+          ctx.beginPath();
+          ctx.moveTo(6, sy - 4);
+          ctx.lineTo(W - 6, sy - 4);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (shieldFlashTimer > 0) {
+          const sy = shieldLineY();
+          const ratio = Math.max(0, shieldFlashTimer / 0.5);
+          ctx.save();
+          ctx.globalAlpha = ratio;
+          ctx.fillStyle = 'rgba(103, 232, 249, 0.35)';
+          ctx.fillRect(0, sy - 26, W, 34);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 4;
+          ctx.shadowColor = '#67e8f9';
+          ctx.shadowBlur = 22;
+          ctx.beginPath();
+          ctx.moveTo(0, sy);
+          ctx.lineTo(W, sy);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (meteorFlashTimer > 0) {
+          const ratio = Math.max(0, meteorFlashTimer / 0.45);
+          ctx.save();
+          ctx.globalAlpha = ratio * 0.7;
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(0, 0, W, H);
+          ctx.globalAlpha = ratio;
+          ctx.strokeStyle = '#fff7ed';
+          ctx.lineWidth = 7;
+          ctx.shadowColor = '#f59e0b';
+          ctx.shadowBlur = 28;
+          ctx.beginPath();
+          ctx.moveTo(W * 0.92, 0);
+          ctx.lineTo(W * 0.3, H);
+          ctx.stroke();
+          ctx.restore();
+        }
+
         ctx.save();
         const isLong = paddle.longTimer > 0;
-        const pGrad = ctx.createLinearGradient(paddle.x, paddle.y, paddle.x + paddle.width, paddle.y);
-        if (isLong) {
+        const pGrad = ctx.createLinearGradient(paddle.x, paddle.y, paddle.x + paddle.width, paddle.y);        if (isLong) {
           pGrad.addColorStop(0, '#059669');
           pGrad.addColorStop(0.5, '#6ee7b7');
           pGrad.addColorStop(1, '#059669');
@@ -1901,7 +2628,7 @@
 
         let barY = 12;
         if (paddle.longTimer > 0) {
-          drawStatusTimerBar(12, barY, 'LONG', paddle.longTimer / 16, '#10b981');
+          drawStatusTimerBar(12, barY, 'LONG', Math.min(1, paddle.longTimer / 16), '#10b981');
           barY += 16;
         }
         if (powerTimer > 0) {
@@ -1988,6 +2715,7 @@
           const unlocked = saveData.unlockAll || s <= saveData.unlockedStage;
           const isApex = s % 25 === 0;
           const isBoss = s % 10 === 0;
+          const isDot = isDotBonusStage(s);
           const isCurrent = s === currentStage;
 
           const btn = document.createElement('button');
@@ -1996,14 +2724,16 @@
             (unlocked
               ? (isCurrent
                   ? 'bg-cyan-400 text-slate-950 border-white shadow-md shadow-cyan-500/40'
-                  : isApex
+                  : isDot
+                    ? 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/55 hover:bg-fuchsia-500/30'
+                    : isApex
                     ? 'bg-fuchsia-500/25 text-fuchsia-200 border-fuchsia-400/60 hover:bg-fuchsia-500/35'
                     : isBoss
                       ? 'bg-rose-500/20 text-rose-300 border-rose-500/45 hover:bg-rose-500/30'
                       : 'bg-slate-800/90 text-slate-100 border-slate-700 hover:border-cyan-400')
               : 'bg-slate-900/50 text-slate-600 border-slate-800/60 cursor-not-allowed');
 
-          const badge = !unlocked ? '🔒' : (isApex ? 'APEX' : (isBoss ? 'BOSS' : ''));
+          const badge = !unlocked ? '🔒' : (isDot ? 'DOT' : (isApex ? 'APEX' : (isBoss ? 'BOSS' : '')));
           btn.innerHTML = `<span>${s}</span>` + (badge ? `<span class="text-[8px] mt-0.5">${badge}</span>` : '');
 
           if (unlocked) {
@@ -2227,6 +2957,23 @@
         });
       }
 
+      // Booster shop entry points
+      if (shopBtn) shopBtn.addEventListener('click', openShop);
+      if (overlayShopBtn) overlayShopBtn.addEventListener('click', openShop);
+      if (closeShopBtn) closeShopBtn.addEventListener('click', closeShop);
+      if (shopModal) {
+        shopModal.addEventListener('click', (e) => {
+          if (e.target === shopModal) closeShop();
+        });
+      }
+      if (meteorBtn) {
+        meteorBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          fireMeteorLaser();
+        });
+      }
+
       // --- 13. Main Loop & Safe Initialization ---
       let lastTimestamp = 0;
       function gameLoop(timestamp) {
@@ -2246,11 +2993,14 @@
       function initGame() {
         try {
           loadSaveData();
+          loadShopData();
           currentStage = saveData.selectedStage || saveData.unlockedStage || 1;
           resizeCanvas();
           generateStageBricks(currentStage);
           resetPaddleAndBall();
           updateHUD();
+          refreshPointLabels();
+          refreshMeteorButton();
 
           showOverlay(
             '1000 CYBER STAGES',
@@ -2294,7 +3044,11 @@
         if (document.hidden) bgm.stop();
         else bgm.tick();
       });
-      window.addEventListener('pagehide', () => bgm.stop());
+      window.addEventListener('pagehide', () => {
+        flushPoints(true);
+        persistBoosters();
+        bgm.stop();
+      });
       window.addEventListener('beforeunload', () => bgm.stop());
       window.addEventListener('blur', () => {
         bgm.windowBlurred = true;

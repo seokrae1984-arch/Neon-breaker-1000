@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Themed-icon (Android 13+) layer. Android tints this drawable with the user's
+  wallpaper colours, so it is a flat white silhouette of the game: bricks, ball
+  and paddle, scaled to sit inside the 66dp adaptive-icon safe zone.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.86"
+        android:scaleY="0.86">
+
+        <!-- Three neon bricks -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M27,34h15v7h-15z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M46.5,34h15v7h-15z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M66,34h15v7h-15z" />
+
+        <!-- Ball -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M47,52a7,7 0 1,1 14,0a7,7 0 1,1 -14,0" />
+
+        <!-- Paddle -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M30,72h48a4,4 0 0 1 4,4v4a4,4 0 0 1 -4,4h-48a4,4 0 0 1 -4,-4v-4a4,4 0 0 1 4,-4z" />
+    </group>
+</vector>
