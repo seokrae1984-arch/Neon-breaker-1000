@@ -2263,118 +2263,154 @@
           b.trail.push({ x: b.x, y: b.y });
           if (b.trail.length > 9) b.trail.shift();
 
-          b.x += b.vx * dt;
-          b.y += b.vy * dt;
+          // Sub-step the movement: a fast ball can travel further than a dot
+          // brick is wide in one frame, so move at most half a ball radius and
+          // resolve collisions after every slice.
+          const frameDist = Math.hypot(b.vx, b.vy) * dt;
+          const subSteps = Math.max(
+            1,
+            Math.min(12, Math.ceil(frameDist / Math.max(0.5, b.r * 0.5)))
+          );
+          const stepDt = dt / subSteps;
 
-          if (b.x - b.r < 0) {
-            b.x = b.r;
-            b.vx = Math.abs(b.vx);
-            sfx.wallHit();
-          } else if (b.x + b.r > W) {
-            b.x = W - b.r;
-            b.vx = -Math.abs(b.vx);
-            sfx.wallHit();
-          }
+          for (let step = 0; step < subSteps; step++) {
+            b.x += b.vx * stepDt;
+            b.y += b.vy * stepDt;
 
-          if (b.y - b.r < 0) {
-            b.y = b.r;
-            b.vy = Math.abs(b.vy);
-            sfx.wallHit();
-          }
-
-          if (
-            b.vy > 0 &&
-            b.y + b.r >= paddle.y &&
-            b.y - b.r <= paddle.y + paddle.height &&
-            b.x + b.r >= paddle.x &&
-            b.x - b.r <= paddle.x + paddle.width
-          ) {
-            b.y = paddle.y - b.r;
-            const hitRatio = ((b.x - paddle.x) / Math.max(1, paddle.width)) * 2 - 1;
-            const clampedRatio = Math.max(-0.92, Math.min(0.92, hitRatio));
-            const bounceAngle = -Math.PI / 2 + clampedRatio * (Math.PI * 0.36);
-            const spd = Math.hypot(b.vx, b.vy) || targetSpeed;
-
-            b.vx = Math.cos(bounceAngle) * spd;
-            b.vy = Math.sin(bounceAngle) * spd;
-            combo = 0;
-            sfx.paddleHit();
-            spawnParticles(b.x, paddle.y, '#38bdf8', 7);
-          }
-
-          // Booster floor shield: catches the first ball that slips past the paddle.
-          if (shieldActive && b.vy > 0 && b.y + b.r >= shieldLineY()) {
-            const sy = shieldLineY();
-            b.y = sy - b.r - 1;
-            b.vy = -Math.abs(b.vy);
-            shieldActive = false;
-            shieldFlashTimer = 0.5;
-            combo = 0;
-            sfx.shieldBounce();
-            spawnParticles(b.x, sy, '#67e8f9', 16);
-            addFloatingText(b.x, sy - 26, '🛡️ SHIELD SAVE!', '#67e8f9');
-            triggerShake(0.12, 4);
-            persistBoosters();
-          }
-
-          for (let j = bricks.length - 1; j >= 0; j--) {
-            const br = bricks[j];
-            const closestX = Math.max(br.x, Math.min(b.x, br.x + br.w));
-            const closestY = Math.max(br.y, Math.min(b.y, br.y + br.h));
-            const dx = b.x - closestX;
-            const dy = b.y - closestY;
-
-            if (dx * dx + dy * dy <= b.r * b.r) {
-              const isPiercing = powerTimer > 0 && !br.unbreakable;
-              if (!isPiercing) {
-                const overlapLeft = (b.x + b.r) - br.x;
-                const overlapRight = (br.x + br.w) - (b.x - b.r);
-                const overlapTop = (b.y + b.r) - br.y;
-                const overlapBottom = (br.y + br.h) - (b.y - b.r);
-                if (Math.min(overlapLeft, overlapRight) < Math.min(overlapTop, overlapBottom)) {
-                  b.vx = -b.vx;
-                } else {
-                  b.vy = -b.vy;
-                }
-              }
-
-              if (br.unbreakable) {
-                sfx.brickDamage();
-                spawnParticles(closestX, closestY, '#94a3b8', 5);
-              } else {
-                br.hp -= isPiercing ? 99 : 1;
-                if (br.hp <= 0) {
-                  const style = br.dot
-                    ? (br.accent ? DOT_ACCENTS[br.tint || 0] : DOT_BANDS[br.band || 0])
-                    : getBrickStyle(br.maxHp);
-                  combo++;
-                  // Tiny dot bricks are worth less than a full brick so one bonus stage
-                  // does not flood the wallet (the 10x booster prices stay meaningful).
-                  const gain = br.dot
-                    ? (30 * br.maxHp + Math.min(Math.max(0, combo - 1), 24) * 3)
-                    : ((100 * br.maxHp) + (combo - 1) * 20);
-                  addScore(gain);
-                  sfx.brickBreak(combo);
-                  const cx = br.x + br.w / 2;
-                  const cy = br.y + br.h / 2;
-                  spawnParticles(cx, cy, style.glow, br.dot ? 5 : 14);
-                  if (!br.dot || combo % 3 === 0) spawnShockwave(cx, cy, style.glow, br.dot ? 20 : 34);
-                  spawnCapsule(cx, cy);
-                  if (combo >= 3 && (!br.dot || combo % 5 === 0)) {
-                    addFloatingText(cx, br.y, `${combo}x COMBO +${gain}`, '#fde047');
-                  }
-                  if (br.maxHp >= 4) triggerShake(0.13, 4.5);
-                  bricks.splice(j, 1);
-                } else {
-                  sfx.brickDamage();
-                  addScore(30);
-                  spawnParticles(closestX, closestY, '#e2e8f0', 6);
-                }
-              }
-
-              if (!isPiercing) break;
+            if (b.x - b.r < 0) {
+              b.x = b.r;
+              b.vx = Math.abs(b.vx);
+              sfx.wallHit();
+            } else if (b.x + b.r > W) {
+              b.x = W - b.r;
+              b.vx = -Math.abs(b.vx);
+              sfx.wallHit();
             }
+
+            if (b.y - b.r < 0) {
+              b.y = b.r;
+              b.vy = Math.abs(b.vy);
+              sfx.wallHit();
+            }
+
+            if (
+              b.vy > 0 &&
+              b.y + b.r >= paddle.y &&
+              b.y - b.r <= paddle.y + paddle.height &&
+              b.x + b.r >= paddle.x &&
+              b.x - b.r <= paddle.x + paddle.width
+            ) {
+              b.y = paddle.y - b.r;
+              const hitRatio = ((b.x - paddle.x) / Math.max(1, paddle.width)) * 2 - 1;
+              const clampedRatio = Math.max(-0.92, Math.min(0.92, hitRatio));
+              const bounceAngle = -Math.PI / 2 + clampedRatio * (Math.PI * 0.36);
+              const spd = Math.hypot(b.vx, b.vy) || targetSpeed;
+
+              b.vx = Math.cos(bounceAngle) * spd;
+              b.vy = Math.sin(bounceAngle) * spd;
+              combo = 0;
+              sfx.paddleHit();
+              spawnParticles(b.x, paddle.y, '#38bdf8', 7);
+            }
+
+            // Booster floor shield: catches the first ball that slips past the paddle.
+            if (shieldActive && b.vy > 0 && b.y + b.r >= shieldLineY()) {
+              const sy = shieldLineY();
+              b.y = sy - b.r - 1;
+              b.vy = -Math.abs(b.vy);
+              shieldActive = false;
+              shieldFlashTimer = 0.5;
+              combo = 0;
+              sfx.shieldBounce();
+              spawnParticles(b.x, sy, '#67e8f9', 16);
+              addFloatingText(b.x, sy - 26, '🛡️ SHIELD SAVE!', '#67e8f9');
+              triggerShake(0.12, 4);
+              persistBoosters();
+            }
+
+            for (let j = bricks.length - 1; j >= 0; j--) {
+              const br = bricks[j];
+              const closestX = Math.max(br.x, Math.min(b.x, br.x + br.w));
+              const closestY = Math.max(br.y, Math.min(b.y, br.y + br.h));
+              const dx = b.x - closestX;
+              const dy = b.y - closestY;
+
+              if (dx * dx + dy * dy <= b.r * b.r) {
+                const isPiercing = powerTimer > 0 && !br.unbreakable;
+                if (!isPiercing) {
+                  // Push the ball fully out of the brick along the shallowest axis,
+                  // then pin the velocity sign away from it. Only flipping b.vx/b.vy
+                  // (the old behaviour) left the ball still inside a neighbouring dot,
+                  // so the next frame flipped it straight back and the ball tunneled
+                  // through dense DOT BONUS walls like a power ball.
+                  const overlapLeft = b.x + b.r - br.x;
+                  const overlapRight = br.x + br.w - (b.x - b.r);
+                  const overlapTop = b.y + b.r - br.y;
+                  const overlapBottom = br.y + br.h - (b.y - b.r);
+                  if (Math.min(overlapLeft, overlapRight) < Math.min(overlapTop, overlapBottom)) {
+                    if (overlapLeft < overlapRight) {
+                      b.x = br.x - b.r - 0.5;
+                      b.vx = -Math.abs(b.vx);
+                    } else {
+                      b.x = br.x + br.w + b.r + 0.5;
+                      b.vx = Math.abs(b.vx);
+                    }
+                  } else {
+                    if (overlapTop < overlapBottom) {
+                      b.y = br.y - b.r - 0.5;
+                      b.vy = -Math.abs(b.vy);
+                    } else {
+                      b.y = br.y + br.h + b.r + 0.5;
+                      b.vy = Math.abs(b.vy);
+                    }
+                  }
+                }
+
+                if (br.unbreakable) {
+                  sfx.brickDamage();
+                  spawnParticles(closestX, closestY, '#94a3b8', 5);
+                } else {
+                  br.hp -= isPiercing ? 99 : 1;
+                  if (br.hp <= 0) {
+                    const style = br.dot
+                      ? (br.accent ? DOT_ACCENTS[br.tint || 0] : DOT_BANDS[br.band || 0])
+                      : getBrickStyle(br.maxHp);
+                    combo++;
+                    // Tiny dot bricks are worth less than a full brick so one bonus stage
+                    // does not flood the wallet (the 10x booster prices stay meaningful).
+                    const gain = br.dot
+                      ? (30 * br.maxHp + Math.min(Math.max(0, combo - 1), 24) * 3)
+                      : ((100 * br.maxHp) + (combo - 1) * 20);
+                    addScore(gain);
+                    sfx.brickBreak(combo);
+                    const cx = br.x + br.w / 2;
+                    const cy = br.y + br.h / 2;
+                    spawnParticles(cx, cy, style.glow, br.dot ? 5 : 14);
+                    if (!br.dot || combo % 3 === 0) spawnShockwave(cx, cy, style.glow, br.dot ? 20 : 34);
+                    spawnCapsule(cx, cy);
+                    if (combo >= 3 && (!br.dot || combo % 5 === 0)) {
+                      addFloatingText(cx, br.y, `${combo}x COMBO +${gain}`, '#fde047');
+                    }
+                    if (br.maxHp >= 4) triggerShake(0.13, 4.5);
+                    bricks.splice(j, 1);
+                  } else {
+                    sfx.brickDamage();
+                    addScore(30);
+                    spawnParticles(closestX, closestY, '#e2e8f0', 6);
+                  }
+                }
+
+                if (!isPiercing) break;
+              }
+            }
+
+            if (b.y - b.r > H + 10) break;
           }
+
+          // A push-out on the last sub-step can leave the ball a hair outside the
+          // playfield; keep it inside before the frame is drawn.
+          if (b.x < b.r) b.x = b.r;
+          else if (b.x > W - b.r) b.x = W - b.r;
 
           if (b.y - b.r > H + 10) {
             balls.splice(i, 1);
