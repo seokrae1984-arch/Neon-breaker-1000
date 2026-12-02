@@ -2244,9 +2244,13 @@
             if (!place) continue;
 
             if (!unbreakable) {
-              const bonusTier = Math.floor(rnd * (1 + stage / 150));
-              hp = Math.min(16, hp + bonusTier + (r < 2 ? 1 : 0));
-              if (rnd < armor) hp = Math.min(16, hp + 2);
+              // Three HP bands top -> bottom (plus sparse extra armour) instead of random
+              // per-brick HP, so a 16-row wall reads as a wall and not as confetti.
+              const zone = rows <= 1 ? 0 : r / (rows - 1);
+              hp += zone < 0.34 ? 0 : (zone < 0.67 ? 1 : 2);
+              if (pattern === 'ARMOR' && r % 2 === 0) hp += 2;
+              if (rnd < armor) hp += 1;
+              hp = Math.min(16, hp);
             }
 
             bricks.push({
@@ -2392,8 +2396,16 @@
         const channelA = Math.max(1, Math.round(cols * 0.10));
         const channelB = Math.min(cols - 2, Math.round(cols * 0.90) - 1);
 
-        const artRows = Math.min(rows, Math.max(6, Math.round(rows * 0.86)));
-        const artCols = Math.min(cols - 4, Math.max(5, Math.round(artRows * (shape.detail[0].length / shape.detail.length) * (tileH / tileW))));
+        // The silhouette floats in the dot wall: ~64% of the wall height, uniform scale
+        // (no stretching) so cat ears and bottle necks keep their proportions.
+        const maskW = shape.detail[0].length;
+        const maskH = shape.detail.length;
+        let artRows = Math.max(6, Math.round(rows * 0.64));
+        let artCols = Math.max(5, Math.round(artRows * (maskW / maskH) * (tileH / tileW)));
+        if (artCols > cols - 4) {
+          artCols = cols - 4;
+          artRows = Math.max(5, Math.round(artCols * (maskH / maskW) * (tileW / tileH)));
+        }
         const col0 = Math.floor((cols - artCols) / 2);
         const row0 = Math.floor((rows - artRows) / 2);
 
@@ -3245,7 +3257,8 @@
             ctx.stroke();
           }
 
-          if (style.label) {
+          if (style.label && br.hp < 10) {
+            // 10+ bricks would stamp the same number on every cell of a late 16-row wall.
             ctx.fillStyle = br.unbreakable ? '#e2e8f0' : '#ffffff';
             ctx.font = 'bold 10px Orbitron, sans-serif';
             ctx.textAlign = 'center';

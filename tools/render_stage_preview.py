@@ -172,7 +172,7 @@ def draw_stage(data: dict) -> Image.Image:
         if not b["u"]:
             d.rounded_rectangle([x, y, x + w, y + h], radius=4 * S, outline=hex_rgb(st["glow"]) + (70,), width=3 * S)
         d.rounded_rectangle([x, y, x + w, y + h], radius=4 * S, outline=hex_rgb(st["border"]) + (255,), width=max(1, S))
-        if st["label"]:
+        if st["label"] and b["hp"] < 10:
             f = font(max(8, int(9 * S * 0.9)), bold=True)
             text = st["label"]
             tw = d.textlength(text, font=f)

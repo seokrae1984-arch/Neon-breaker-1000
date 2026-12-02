@@ -133,8 +133,8 @@ WebView용 스타일 몇 줄. 게임 로직은 손대지 않습니다.
 
 | 산출물 | 크기 | SHA-256 |
 | --- | --- | --- |
-| `app-debug.apk` (서명됨, 폰에 바로 설치) — `1.0.4 / vc5` | 7,186,142 B (6.9 MB) | `00d4c37463e65435d1b11b349748a750cfe666c9e06d93226a30e29d15db9edc` |
-| `app-release.aab` (서명됨, R8 적용) — `1.0.4 / vc5` | 4,350,447 B (4.1 MB) | `725e42b7ae4133ed44e8278c0e097a8d7aa7848708f94a41d8efcee8a9cd076d` |
+| `app-debug.apk` (서명됨, 폰에 바로 설치) — `1.0.4 / vc5` | 7,231,751 B (6.9 MB) | `3bc9a7a77d76cd30abe3373ca7169d82c4f4bb8a0b489d09781606f247c5629a` |
+| `app-release.aab` (서명됨, R8 적용) — `1.0.4 / vc5` | 4,350,697 B (4.1 MB) | `5fe74c58505f3c4c18fadd629e18386ba717f6769b11ea68abd614710ac2446b` |
 
 확인한 항목:
 
@@ -143,7 +143,7 @@ WebView용 스타일 몇 줄. 게임 로직은 손대지 않습니다.
 - APK 안에 `assets/index.html`, `js/tailwind.min.js`, `css/fonts.css`, 폰트 4종이 모두 포함됨
 - `apksigner verify`: debug 인증서로 서명됨
 - AAB: 업로드 키스토어로 서명됨, `jarsigner -verify` → `jar verified.` (인증서 만료 2054-04-16)
-- APK·AAB 모두 같은 `assets/index.html`(157,008 B, sha256 `21f59484…`)을 담고 있고 `shadowBlur` 0건
+- APK·AAB 모두 같은 `assets/index.html`(157,706 B, sha256 `d9e7aa72…`)을 담고 있고 `shadowBlur` 0건
 - R8(코드·리소스 축소) release 빌드 통과
 
 ## 7. 발열 최적화 (1.0.3)
