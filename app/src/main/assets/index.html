@@ -1568,48 +1568,71 @@
         const localT = (s - sec.min) / span;
         const globalT = (s - 1) / 999;
 
+        const lateT = Math.max(0, (s - 750) / 250); // 0 until stage 751, 1 at stage 1000
         return {
-          baseBallSpeed: sec.baseSpeed + (sec.ceilingSpeed - sec.baseSpeed) * localT + globalT * 40,
-          accelPerSec: sec.accelPerSec + localT * 2.5,
-          maxSpeedMult: sec.maxSpeedMult + localT * 0.1,
-          paddleWidthRatio: Math.max(0.125, sec.paddleRatio - localT * 0.022),
+          baseBallSpeed: (sec.baseSpeed + (sec.ceilingSpeed - sec.baseSpeed) * localT + globalT * 40) * (1 + lateT * 0.06),
+          accelPerSec: sec.accelPerSec + localT * 2.5 + lateT * 1.6,
+          maxSpeedMult: sec.maxSpeedMult + localT * 0.1 + lateT * 0.08,
+          paddleWidthRatio: Math.max(0.118, sec.paddleRatio - localT * 0.022 - lateT * 0.006),
           dropChance: Math.max(0.15, sec.dropChance - localT * 0.025)
         };
       }
 
       function getStageThemeName(stage) {
         if (isDotBonusStage(stage)) {
-          return `STAGE ${stage} · ⚡ DOT BONUS · PIXEL ${DOT_ART_NAMES[getDotArtIndex(stage)]}`;
+          return `STAGE ${stage} · ⚡ DOT BONUS · PIXEL ${getDotShape(stage).id}`;
         }
         const sec = getSectorForStage(stage);
-        const isApex = stage % 25 === 0;
-        const isBoss = stage % 10 === 0;
-        const patterns = [
-          'CYBER WALL', 'NEON MATRIX', 'PRISM DIAMOND', 'TWIN CITADEL', 'LASER TUNNEL',
-          'SYNTH PYRAMID', 'PLASMA WAVE', 'SPIRAL VAULT', 'TITANIUM GRID', 'OMEGA CORE'
-        ];
-        const label = isApex ? `APEX ${stage}` : (isBoss ? `BOSS ${stage}` : `STAGE ${stage}`);
-        const pat = isBoss ? 'CORE FORTRESS' : patterns[stage % patterns.length];
-        return `${label} · ${sec.name} · ${pat}`;
+        const label = stage % 25 === 0 ? `APEX ${stage}` : `STAGE ${stage}`;
+        if (isShapeStage(stage)) {
+          const shape = getShapeForStage(stage);
+          return `${label} · ${sec.name} · ${shape.ko} ${shape.id}`;
+        }
+        return `${label} · ${sec.name} · ${getGeometryName(stage)}`;
       }
 
-      // --- 6b. PIXEL DOT BONUS STAGE ---
-      // Stage 3 plus every 5th stage (5, 10, 15, ...) becomes a dense mini-dot wall:
-      // 16-18 square tiles wide, 16-20 tall, two narrow vertical channels the balls can
-      // slip through, and a pixel-art silhouette drawn in a bright accent colour.
+      // --- 6b. SHAPE LIBRARY: 24 pixel silhouettes + the DOT BONUS wall ---
+      // Every quest stage is deterministic from its number:
+      //   * stage 3 and every 5th stage (5, 10, 15, ...) -> PIXEL DOT BONUS wall + silhouette
+      //   * stage % 5 in {1, 2, 4}                       -> silhouette stage (cat, dog, bottle, ...)
+      //   * stage % 5 === 3                              -> classic geometry pattern
+      // The grid grows with the quest: 5 brick rows at stage 1, 16 rows by stage 900.
+      const LANE_MIN = 104;        // open px always kept between the lowest brick and the paddle
+      const DOT_LANE_MIN = 96;
+      const MIN_BRICK_H = 10;
+      const MAX_STAGE_ROWS = 16;
       const DOT_BONUS_STEP = 5;
-      const DOT_ART_NAMES = ['ROCKET', 'HEART', 'CROWN', 'INVADER'];
+
+      const GEOMETRY_PATTERNS = ['WALL', 'CHECKER', 'DIAMOND', 'FORTRESS', 'TUNNEL', 'PYRAMID', 'WAVE', 'SPIRAL', 'ARMOR', 'OMEGA'];
+      const GEOMETRY_NAMES = ['CYBER WALL', 'NEON MATRIX', 'PRISM DIAMOND', 'TWIN CITADEL', 'LASER TUNNEL', 'SYNTH PYRAMID', 'PLASMA WAVE', 'SPIRAL VAULT', 'TITANIUM GRID', 'OMEGA CORE'];
+
+      // [fromStage, value] tables: rows climb as the quest advances.
+      const GEOMETRY_ROW_TIERS = [[1, 5], [6, 6], [12, 7], [30, 8], [60, 9], [90, 10], [150, 11], [220, 12], [330, 13], [480, 14], [650, 15], [820, 16]];
+      const DOT_ROW_TIERS = [[1, 14], [21, 15], [101, 17], [251, 19], [451, 20], [651, 22], [801, 24]];
+
+      function tierValue(tiers, stage, fallback) {
+        let value = fallback;
+        for (let i = 0; i < tiers.length; i++) {
+          if (stage >= tiers[i][0]) value = tiers[i][1];
+        }
+        return value;
+      }
+
       const DOT_ACCENTS = [
-        { fill: '#f472b6', edge: 'rgba(251,207,232,0.9)', glow: '#ec4899' }, // ROCKET
-        { fill: '#fb7185', edge: 'rgba(255,228,230,0.9)', glow: '#f43f5e' }, // HEART
-        { fill: '#fbbf24', edge: 'rgba(254,243,199,0.9)', glow: '#f59e0b' }, // CROWN
-        { fill: '#c084fc', edge: 'rgba(233,213,255,0.9)', glow: '#a855f7' }  // INVADER
+        { fill: '#f472b6', edge: 'rgba(251,207,232,0.9)', glow: '#ec4899' }, // pink
+        { fill: '#fbbf24', edge: 'rgba(254,243,199,0.9)', glow: '#f59e0b' }, // amber
+        { fill: '#a3e635', edge: 'rgba(236,252,203,0.9)', glow: '#84cc16' }, // lime
+        { fill: '#e879f9', edge: 'rgba(250,232,255,0.9)', glow: '#c026d3' }, // fuchsia
+        { fill: '#fb7185', edge: 'rgba(255,228,230,0.9)', glow: '#f43f5e' }, // rose
+        { fill: '#f8fafc', edge: 'rgba(255,255,255,0.95)', glow: '#bae6fd' }  // white-hot
       ];
       const DOT_BANDS = [
         { fill: '#0891b2', edge: 'rgba(103,232,249,0.55)', glow: '#22d3ee' },
         { fill: '#0d9488', edge: 'rgba(94,234,212,0.55)',  glow: '#2dd4bf' },
         { fill: '#4338ca', edge: 'rgba(165,180,252,0.55)', glow: '#818cf8' }
       ];
+      // Literal copy of the shape ids (kept literal so the render smoke-test slice stays standalone).
+      const DOT_ART_NAMES = ['CAT', 'DOG', 'BOTTLE', 'STAR', 'DOLL', 'ROCKET', 'HEART', 'CROWN', 'BUTTERFLY', 'FISH', 'APPLE', 'UMBRELLA', 'TREE', 'GHOST', 'MOON', 'BOLT', 'TROPHY', 'GEM', 'SMILE', 'INVADER', 'FLOWER', 'MUSHROOM', 'ICE_CREAM', 'SAILBOAT'];
 
       function isDotBonusStage(stage) {
         const s = Math.min(1000, Math.max(1, Math.floor(stage || 1)));
@@ -1626,7 +1649,7 @@
       function showDotBonusBanner(stage) {
         if (!dotBonusBanner) return;
         if (dotBonusSub) {
-          dotBonusSub.textContent = `PIXEL ${DOT_ART_NAMES[getDotArtIndex(stage)]} · X3 BALLS → CHAIN REACTION`;
+          dotBonusSub.textContent = `PIXEL ${getDotShape(stage).id} · X3 BALLS → CHAIN REACTION`;
         }
         dotBonusBanner.style.opacity = '1';
         dotBonusBanner.style.transform = 'translateY(0) scale(1)';
@@ -1648,123 +1671,761 @@
         dotBonusBanner.style.transform = 'translateY(-10px) scale(0.96)';
       }
 
-      // Silhouette test in normalised cell space (u: 0 left -> 1 right, v: 0 top -> 1 bottom).
-      // Keeping it analytic means the same art scales to any 16-18 x 16-20 grid.
-      const DOT_ROCKET = [
-        '.....#.....',
-        '....###....',
-        '....###....',
-        '...#####...',
-        '...#####...',
-        '...#####...',
-        '...#...#...',
-        '...#...#...',
-        '...#####...',
-        '...#####...',
-        '...#####...',
-        '..#######..',
-        '..#######..',
-        '.##.###.##.',
-        '###..#..###',
-        '.....#.....'
+      // --- the silhouettes: '#' solid brick, '@' accent brick (hp + 1, bright neon) ---
+      const SHAPES = [
+        { id: 'CAT', ko: '고양이', accent: 0,
+          compact: [
+            '.#.......#.',
+            '.##.....##.',
+            '.###...###.',
+            '.#########.',
+            '.#@#####@#.',
+            '.#########.',
+            '.####@####.',
+            '..#######..',
+            '...#####...',
+          ],
+          detail: [
+            '..#.......#..',
+            '..##.....##..',
+            '..###...###..',
+            '..#########..',
+            '.###########.',
+            '.#@#######@#.',
+            '.###########.',
+            '.#####@#####.',
+            '..#########..',
+            '...#######...',
+            '....#####....',
+          ] },
+        { id: 'DOG', ko: '강아지', accent: 1,
+          compact: [
+            '.##.....##.',
+            '.###...###.',
+            '.#########.',
+            '.#@#####@#.',
+            '.#########.',
+            '.#########.',
+            '.##.....##.',
+            '.###@@@###.',
+            '..#######..',
+          ],
+          detail: [
+            '..#########..',
+            '.###########.',
+            '#############',
+            '####@###@####',
+            '##.#######.##',
+            '##.#######.##',
+            '##.#######.##',
+            '..#########..',
+            '..####@####..',
+            '..#########..',
+            '...#######...',
+            '....#####....',
+          ] },
+        { id: 'BOTTLE', ko: '물병', accent: 4,
+          compact: [
+            '..@@@..',
+            '.@@@@@.',
+            '.#####.',
+            '.#####.',
+            '#######',
+            '##@@@##',
+            '#######',
+            '#######',
+            '#######',
+          ],
+          detail: [
+            '...@@@...',
+            '..@@@@@..',
+            '..#####..',
+            '..#####..',
+            '.#######.',
+            '.#######.',
+            '.##@@@##.',
+            '.#######.',
+            '.#######.',
+            '.#######.',
+            '.#######.',
+            '.#######.',
+            '.#######.',
+          ] },
+        { id: 'STAR', ko: '별', accent: 1,
+          compact: [
+            '.....#.....',
+            '....###....',
+            '....###....',
+            '#####@#####',
+            '.#########.',
+            '..#######..',
+            '...#####...',
+            '..##...##..',
+            '.#.......#.',
+          ],
+          detail: [
+            '......#......',
+            '.....###.....',
+            '.....###.....',
+            '#############',
+            '.###########.',
+            '..####@####..',
+            '...#######...',
+            '...#######...',
+            '..###...###..',
+            '.##.......##.',
+            '.#.........#.',
+          ] },
+        { id: 'DOLL', ko: '인형', accent: 5,
+          compact: [
+            '.#.....#.',
+            '.###.###.',
+            '..#####..',
+            '.#@###@#.',
+            '..#####..',
+            '...###...',
+            '..#####..',
+            '.#######.',
+            '.#######.',
+          ],
+          detail: [
+            '..#.....#..',
+            '.###...###.',
+            '..#######..',
+            '.#@#####@#.',
+            '..#######..',
+            '...#####...',
+            '....###....',
+            '..#######..',
+            '.#########.',
+            '.#########.',
+            '.#########.',
+            '..#######..',
+            '..#######..',
+          ] },
+        { id: 'ROCKET', ko: '로켓', accent: 2,
+          compact: [
+            '....#....',
+            '...###...',
+            '..#####..',
+            '..##@##..',
+            '..#####..',
+            '.#######.',
+            '.#.###.#.',
+            '...#.#...',
+          ],
+          detail: [
+            '......#......',
+            '.....###.....',
+            '.....###.....',
+            '....#####....',
+            '....#####....',
+            '...#######...',
+            '...##@@@##...',
+            '...#######...',
+            '..#########..',
+            '.###.###.###.',
+            '.##...#...##.',
+            '.....#.#.....',
+          ] },
+        { id: 'HEART', ko: '하트', accent: 3,
+          compact: [
+            '.###.###.',
+            '#########',
+            '##@######',
+            '#########',
+            '.#######.',
+            '..#####..',
+            '...###...',
+            '....#....',
+          ],
+          detail: [
+            '.####.####.',
+            '###########',
+            '##@@#######',
+            '###########',
+            '###########',
+            '.#########.',
+            '.#########.',
+            '..#######..',
+            '...#####...',
+            '....###....',
+            '.....#.....',
+          ] },
+        { id: 'CROWN', ko: '왕관', accent: 1,
+          compact: [
+            '#...#...#',
+            '##.###.##',
+            '#########',
+            '#########',
+            '@@#####@@',
+            '#########',
+            '.#######.',
+            '.#######.',
+          ],
+          detail: [
+            '#.........#',
+            '##...@...##',
+            '###.###.###',
+            '###########',
+            '###########',
+            '@@#######@@',
+            '###########',
+            '###########',
+            '.#########.',
+            '.#########.',
+            '..#######..',
+          ] },
+        { id: 'BUTTERFLY', ko: '나비', accent: 3,
+          detail: [
+            '.##.......##.',
+            '##@##...##@##',
+            '#####.#.#####',
+            '.####.#.####.',
+            '..###.#.###..',
+            '...##.#.##...',
+            '..###.#.###..',
+            '.####.#.####.',
+            '#####.#.#####',
+            '##@##...##@##',
+            '.##.......##.',
+          ] },
+        { id: 'FISH', ko: '물고기', accent: 2,
+          detail: [
+            '........####.',
+            '.#......#####',
+            '.##....######',
+            '###...#######',
+            '####.####@###',
+            '####.########',
+            '###...#######',
+            '.##....######',
+            '.#......#####',
+            '........####.',
+          ] },
+        { id: 'APPLE', ko: '사과', accent: 3,
+          detail: [
+            '......#......',
+            '......#.###..',
+            '...#########.',
+            '.##@@#######.',
+            '.###########.',
+            '.###########.',
+            '.###########.',
+            '.###########.',
+            '..#########..',
+            '...#######...',
+            '....#####....',
+          ] },
+        { id: 'UMBRELLA', ko: '우산', accent: 5,
+          detail: [
+            '......@......',
+            '....#####....',
+            '..#########..',
+            '.###########.',
+            '#############',
+            '#.#.#.#.#.#.#',
+            '......#......',
+            '......#......',
+            '......#......',
+            '......##.....',
+            '.....##......',
+          ] },
+        { id: 'TREE', ko: '나무', accent: 2,
+          detail: [
+            '......#......',
+            '.....###.....',
+            '....#####....',
+            '...#######...',
+            '..####@####..',
+            '.###########.',
+            '#############',
+            '.###########.',
+            '..#########..',
+            '.....###.....',
+            '.....###.....',
+            '....#####....',
+          ] },
+        { id: 'GHOST', ko: '유령', accent: 5,
+          detail: [
+            '....#####....',
+            '..#########..',
+            '.###########.',
+            '.##@#####@##.',
+            '.###########.',
+            '.###########.',
+            '.###########.',
+            '.###########.',
+            '.###########.',
+            '.##.##.##.##.',
+            '.#..#..#..#..',
+          ] },
+        { id: 'MOON', ko: '초승달', accent: 1,
+          detail: [
+            '....######...',
+            '..####..###..',
+            '.####....##..',
+            '.####.....#..',
+            '.###@........',
+            '.####........',
+            '.####........',
+            '.####........',
+            '.####.....#..',
+            '.####....##..',
+            '..####..###..',
+            '....######...',
+          ] },
+        { id: 'BOLT', ko: '번개', accent: 1,
+          detail: [
+            '.....####.',
+            '....#####.',
+            '...#####..',
+            '..#####...',
+            '.###@##...',
+            '.########.',
+            '...#####..',
+            '....#####.',
+            '....####..',
+            '...####...',
+            '..###.....',
+          ] },
+        { id: 'TROPHY', ko: '트로피', accent: 1,
+          detail: [
+            '###########',
+            '.####@####.',
+            '##.#####.##',
+            '##.#####.##',
+            '.##.###.##.',
+            '..#######..',
+            '....###....',
+            '....###....',
+            '....###....',
+            '..#######..',
+            '.#########.',
+          ] },
+        { id: 'GEM', ko: '보석', accent: 2,
+          detail: [
+            '...#####...',
+            '..#######..',
+            '.#########.',
+            '#####@@####',
+            '###########',
+            '.#########.',
+            '.#########.',
+            '..#######..',
+            '...#####...',
+            '....###....',
+            '.....#.....',
+          ] },
+        { id: 'SMILE', ko: '스마일', accent: 1,
+          detail: [
+            '...#######...',
+            '.###########.',
+            '.###########.',
+            '.##@#####@##.',
+            '.###########.',
+            '.###########.',
+            '.###########.',
+            '.##.......##.',
+            '.###.....###.',
+            '..#########..',
+            '...#######...',
+          ] },
+        { id: 'INVADER', ko: '인베이더', accent: 3,
+          detail: [
+            '.#.......#.',
+            '..#.....#..',
+            '...#...#...',
+            '..#######..',
+            '.##@###@##.',
+            '###########',
+            '#.#######.#',
+            '#.#.....#.#',
+            '...#...#...',
+            '..#.#.#.#..',
+          ] },
+        { id: 'FLOWER', ko: '꽃', accent: 3,
+          detail: [
+            '..##.....##..',
+            '.####...####.',
+            '.###########.',
+            '.####@@@####.',
+            '.###########.',
+            '..#########..',
+            '...#######...',
+            '....#####....',
+            '.....#.......',
+            '..########...',
+            '.....#.......',
+          ] },
+        { id: 'MUSHROOM', ko: '버섯', accent: 4,
+          detail: [
+            '...#######...',
+            '.###########.',
+            '####@@@######',
+            '#############',
+            '.###########.',
+            '..#########..',
+            '.....#####...',
+            '.....#####...',
+            '.....#####...',
+            '.....#####...',
+            '....#######..',
+          ] },
+        { id: 'ICE_CREAM', ko: '아이스크림', accent: 3,
+          detail: [
+            '...##@##.....',
+            '.#########...',
+            '.#########...',
+            '.#########...',
+            '..#######....',
+            '...#####.....',
+            '....###......',
+            '....###......',
+            '....###......',
+            '.....#.......',
+            '.....#.......',
+          ] },
+        { id: 'SAILBOAT', ko: '돛단배', accent: 2,
+          detail: [
+            '....#........',
+            '....#@.......',
+            '....###......',
+            '....####.....',
+            '....#####....',
+            '....######...',
+            '....#######..',
+            '#############',
+            '.###########.',
+            '..#########..',
+            '...#######...',
+          ] },
       ];
-      const DOT_INVADER = [
-        '..#.....#..',
-        '...#...#...',
-        '..#######..',
-        '.##.###.##.',
-        '###########',
-        '#.#######.#',
-        '#.#.....#.#',
-        '...##.##...'
-      ];
+      const SHAPE_BY_ID = {};
+      SHAPES.forEach((sh) => { SHAPE_BY_ID[sh.id] = sh; });
 
-      // Samples a hand-drawn mask inside the normalised box [u0,u1] x [v0,v1].
-      function dotMaskPixel(mask, u, v, u0, u1, v0, v1) {
-        const mh = mask.length;
-        const mw = mask[0].length;
-        const col = Math.round(((u - u0) / (u1 - u0)) * (mw - 1));
-        const row = Math.round(((v - v0) / (v1 - v0)) * (mh - 1));
-        if (col < 0 || col > mw - 1 || row < 0 || row > mh - 1) return false;
-        return mask[row].charAt(col) === '#';
+      function getShapeById(id) {
+        return SHAPE_BY_ID[id] || SHAPES[0];
       }
 
-      function isDotArtPixel(artIndex, u, v) {
-        const dx = u - 0.5;
+      // The eight compact silhouettes that carry the first 25 stages.
+      const EARLY_SHAPE_IDS = ['CAT', 'DOG', 'BOTTLE', 'STAR', 'DOLL', 'ROCKET', 'HEART', 'CROWN'];
+      const EARLY_SHAPE_STAGE_MAX = 25;
 
-        if (artIndex === 0) { // ROCKET
-          return dotMaskPixel(DOT_ROCKET, u, v, 0.22, 0.78, 0.05, 0.88);
+      // Stage flavour ------------------------------------------------------------
+      function isShapeStage(stage) {
+        const m = stage % DOT_BONUS_STEP;
+        return m === 1 || m === 2 || m === 4;
+      }
+
+      // 0-based index of this stage among the shape stages (1, 2, 4, 6, 7, 9, ...).
+      function getShapeRank(stage) {
+        const full = Math.floor(stage / DOT_BONUS_STEP) * 3;
+        const rem = stage % DOT_BONUS_STEP;
+        const extra = (rem >= 1 ? 1 : 0) + (rem >= 2 ? 1 : 0) + (rem >= 4 ? 1 : 0);
+        return full + extra - 1;
+      }
+
+      function getShapeForStage(stage) {
+        const rank = Math.max(0, getShapeRank(stage));
+        if (stage <= EARLY_SHAPE_STAGE_MAX) {
+          return getShapeById(EARLY_SHAPE_IDS[rank % EARLY_SHAPE_IDS.length]);
+        }
+        // Shift the 24-shape order a little each cycle so repeated shapes drift apart.
+        const cycle = Math.floor(rank / SHAPES.length);
+        return SHAPES[(rank + cycle * 5) % SHAPES.length];
+      }
+
+      function getDotShape(stage) {
+        return getShapeById(DOT_ART_NAMES[getDotArtIndex(stage) % DOT_ART_NAMES.length]);
+      }
+
+      // 0-based index of this stage among the geometry stages (8, 13, 18, ...).
+      function getGeometryRank(stage) {
+        return Math.floor((stage - 8) / DOT_BONUS_STEP);
+      }
+
+      function getGeometryPattern(stage) {
+        const rank = Math.max(0, getGeometryRank(stage));
+        return GEOMETRY_PATTERNS[rank % GEOMETRY_PATTERNS.length];
+      }
+
+      function getGeometryName(stage) {
+        const rank = Math.max(0, getGeometryRank(stage));
+        return GEOMETRY_NAMES[rank % GEOMETRY_NAMES.length];
+      }
+
+      // Pedestal / crown decoration so late shape stages are as tall and full as geometry walls.
+      function getShapeDecor(stage) {
+        if (stage <= EARLY_SHAPE_STAGE_MAX) return { compact: true, pedestal: 0 };
+        if (stage < 150) return { pedestal: 0 };
+        if (stage < 400) return { pedestal: 1 };
+        if (stage < 650) return { pedestal: 2 };
+        if (stage < 820) return { pedestal: 3 };
+        return { pedestal: 4 };
+      }
+
+      function stageHpFloor(stage) {
+        const late = stage >= 800 ? 1 : 0;
+        return 1 + Math.floor((stage - 1) / 130) + late;
+      }
+
+      function stageArmorChance(stage) {
+        return Math.min(0.5, 0.05 + stage / 2000);
+      }
+
+      function safePaddleY(safeH) {
+        return Math.max(80, safeH - 34);
+      }
+
+      // --- builders --------------------------------------------------------------
+      function buildGeometryStage(stage) {
+        bricks = [];
+        const safeW = Math.max(260, W);
+        const safeH = Math.max(320, H);
+        const maxBottom = safePaddleY(safeH) - LANE_MIN;
+        const cols = stage < 25 ? 8 : (stage < 150 ? 9 : (stage < 400 ? 10 : (stage < 700 ? 11 : 12)));
+        const gap = cols >= 11 ? 3 : (cols >= 10 ? 3.5 : 4);
+        const topOffset = 44;
+        const padX = 11;
+        let rows = tierValue(GEOMETRY_ROW_TIERS, stage, 5);
+        rows = Math.max(4, Math.min(rows, Math.floor((maxBottom - topOffset + gap) / (MIN_BRICK_H + gap))));
+        const brickW = (safeW - padX * 2 - gap * (cols - 1)) / cols;
+        let brickH = Math.max(MIN_BRICK_H, Math.min(22, (safeH * 0.5) / rows - gap * 0.5));
+        if (topOffset + rows * (brickH + gap) - gap > maxBottom) {
+          brickH = Math.max(8, (maxBottom - topOffset - gap * (rows - 1)) / rows);
         }
 
-        if (artIndex === 1) { // HEART (two lobes + point)
-          const lobeY = v - 0.34;
-          if (dx < 0 && (dx + 0.155) * (dx + 0.155) + lobeY * lobeY <= 0.023) return true;
-          if (dx >= 0 && (dx - 0.155) * (dx - 0.155) + lobeY * lobeY <= 0.023) return true;
-          if (v >= 0.34 && v <= 0.80) {
-            const t = (0.80 - v) / 0.46;
-            if (Math.abs(dx) <= 0.30 * t + 0.02) return true;
+        const pattern = getGeometryPattern(stage);
+        const midC = (cols - 1) / 2;
+        const midR = (rows - 1) / 2;
+        const hpFloor = stageHpFloor(stage);
+        const armor = stageArmorChance(stage);
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            let place = false;
+            let hp = hpFloor;
+            let unbreakable = false;
+            const rnd = hashCoord(r, c, stage);
+
+            if (pattern === 'WALL') {
+              place = true;
+            } else if (pattern === 'CHECKER') {
+              place = ((r + c) % 2 === 0) || (stage > 120 && rnd < 0.45);
+            } else if (pattern === 'DIAMOND') {
+              const d = Math.abs(c - midC) / Math.max(0.5, midC) + Math.abs(r - midR) / Math.max(1, midR);
+              place = d <= 1.18;
+            } else if (pattern === 'FORTRESS') {
+              place = (r === 0 || r === rows - 1 || c === 0 || c === cols - 1 || (Math.abs(c - midC) < 1.5 && r > 1));
+              if (r === rows - 1 && (c === 1 || c === cols - 2) && stage >= 20) unbreakable = true;
+            } else if (pattern === 'TUNNEL') {
+              place = !(Math.abs(c - midC) < 1.1 && r >= rows - 2);
+              if (r === rows - 1 && Math.abs(c - midC) >= 1.1 && Math.abs(c - midC) <= 2.2 && stage >= 15) unbreakable = true;
+            } else if (pattern === 'PYRAMID') {
+              const span = ((r + 1) / rows) * (cols / 2) + 0.65;
+              place = Math.abs(c - midC) <= span;
+            } else if (pattern === 'WAVE') {
+              place = Math.sin(c * 0.9 + r * 0.75) > -0.35;
+            } else if (pattern === 'SPIRAL') {
+              const ring = Math.max(Math.abs(c - midC), Math.abs(r - midR));
+              const ang = Math.atan2(r - midR, c - midC);
+              place = Math.sin(ring * 1.4 + ang * 2) > -0.25;
+            } else if (pattern === 'ARMOR') {
+              place = true;
+              if (r % 2 === 0) hp += 2;
+            } else if (pattern === 'OMEGA') {
+              const edge = r === 0 || r === rows - 1 || c === 0 || c === cols - 1;
+              const cross = Math.abs(c - midC) < 1.2 || Math.abs(r - midR) < 1.2;
+              place = edge || cross || rnd < 0.35;
+              if (edge && stage >= 60 && (r + c) % 7 === 0) unbreakable = true;
+            }
+
+            if (!place) continue;
+
+            if (!unbreakable) {
+              const bonusTier = Math.floor(rnd * (1 + stage / 150));
+              hp = Math.min(16, hp + bonusTier + (r < 2 ? 1 : 0));
+              if (rnd < armor) hp = Math.min(16, hp + 2);
+            }
+
+            bricks.push({
+              x: padX + c * (brickW + gap),
+              y: topOffset + r * (brickH + gap),
+              w: brickW,
+              h: brickH,
+              hp: unbreakable ? 99 : hp,
+              maxHp: unbreakable ? 99 : hp,
+              unbreakable
+            });
           }
-          return false;
         }
 
-        if (artIndex === 2) { // CROWN
-          if (Math.abs(dx) > 0.31) return false;
-          if (v >= 0.62 && v <= 0.82) return true;
-          if (v >= 0.26 && v < 0.62) {
-            const peaks = [-0.23, 0, 0.23];
-            let d = 1;
-            for (let i = 0; i < peaks.length; i++) d = Math.min(d, Math.abs(dx - peaks[i]));
-            return d <= 0.02 + ((v - 0.26) / 0.36) * 0.105;
+        if (!bricks.some(b => !b.unbreakable)) {
+          bricks.push({
+            x: padX,
+            y: topOffset,
+            w: brickW,
+            h: brickH,
+            hp: hpFloor,
+            maxHp: hpFloor,
+            unbreakable: false
+          });
+        }
+      }
+
+      function buildShapeStage(stage, shape) {
+        bricks = [];
+        const safeW = Math.max(260, W);
+        const safeH = Math.max(320, H);
+        const maxBottom = safePaddleY(safeH) - LANE_MIN;
+        const decor = getShapeDecor(stage);
+        const mask = (decor.compact && shape.compact) ? shape.compact : shape.detail;
+        const cols = mask[0].length;
+        let pedestal = decor.pedestal;
+        const minRows = stage >= 820 ? 15 : (stage >= 650 ? 14 : (stage >= 400 ? 13 : 0));
+        while (mask.length + pedestal < minRows && pedestal < 5) pedestal++;
+        while (mask.length + pedestal > MAX_STAGE_ROWS && pedestal > 0) pedestal--;
+        const totalRows = mask.length + pedestal;
+
+        const gap = 3;
+        const padX = 9;
+        const topOffset = 44;
+        const brickW = (safeW - padX * 2 - gap * (cols - 1)) / cols;
+        const laneH = maxBottom - topOffset;
+        let brickH = Math.min(26, brickW);
+        if (totalRows * (brickH + gap) - gap > laneH) {
+          brickH = Math.max(9, (laneH - gap * (totalRows - 1)) / totalRows);
+        }
+
+        const hpFloor = stageHpFloor(stage);
+        let row = 0;
+
+        for (let r = 0; r < mask.length; r++) {
+          for (let c = 0; c < cols; c++) {
+            const ch = mask[r].charAt(c);
+            if (ch !== '#' && ch !== '@') continue;
+            // Three soft HP bands top-to-bottom keep the silhouette readable at any
+            // stage, instead of a per-brick colour confetti that hides the shape.
+            const band = hpFloor <= 3 ? Math.min(2, Math.floor((r / Math.max(1, mask.length)) * 3)) : 0;
+            let hp = hpFloor + band;
+            if (ch === '@') hp += 1;
+            hp = Math.min(16, hp);
+            bricks.push({
+              x: padX + c * (brickW + gap),
+              y: topOffset + (row + r) * (brickH + gap),
+              w: brickW,
+              h: brickH,
+              hp,
+              maxHp: hp,
+              unbreakable: false,
+              accent: ch === '@',
+              tint: shape.accent
+            });
           }
-          return false;
+        }
+        row += mask.length;
+
+        // Tapered pedestal: a lit base the silhouette stands on.
+        for (let i = 0; i < pedestal; i++) {
+          const pw = Math.max(3, Math.round(cols * 0.66) - i * 2);
+          const start = Math.floor((cols - pw) / 2);
+          const defenseRow = stage >= 650 && i === 0;
+          for (let c = start; c < start + pw; c++) {
+            const isEdge = defenseRow && (c === start || c === start + pw - 1);
+            const hp = isEdge ? 99 : Math.min(16, hpFloor + 1);
+            bricks.push({
+              x: padX + c * (brickW + gap),
+              y: topOffset + row * (brickH + gap),
+              w: brickW,
+              h: brickH,
+              hp,
+              maxHp: hp,
+              unbreakable: isEdge
+            });
+          }
+          row++;
         }
 
-        // SPACE INVADER: iconic 11 x 8 arcade silhouette.
-        return dotMaskPixel(DOT_INVADER, u, v, 0.18, 0.82, 0.28, 0.72);
+        if (!bricks.some(b => !b.unbreakable)) {
+          bricks.push({
+            x: padX,
+            y: topOffset,
+            w: brickW,
+            h: brickH,
+            hp: hpFloor,
+            maxHp: hpFloor,
+            unbreakable: false
+          });
+        }
+      }
+
+      // Nearest-neighbour lookup of the silhouette inside the dot wall grid.
+      function dotArtPixel(shape, u, v) {
+        const mask = shape.detail;
+        const mh = mask.length;
+        const mw = mask[0].length;
+        const row = Math.min(mh - 1, Math.max(0, Math.floor(v * mh)));
+        const col = Math.min(mw - 1, Math.max(0, Math.floor(u * mw)));
+        const ch = mask[row].charAt(col);
+        return ch === '#' || ch === '@';
       }
 
       // Dense dot wall: two 1-tile vertical channels at the sides give the balls a way in.
       function buildDotBonusStage(stage) {
         bricks = [];
         const safeW = Math.max(260, W);
+        const safeH = Math.max(320, H);
+        const maxBottom = safePaddleY(safeH) - DOT_LANE_MIN;
         const padX = 8;
         const topOffset = 40;
         const gap = 1.6;
-        const cols = Math.max(16, Math.min(18, Math.round((safeW - padX * 2) / 22)));
+        const cols = Math.max(14, Math.min(18, Math.round((safeW - padX * 2) / 22)));
+        const availH = Math.max(220, maxBottom - topOffset);
+        const targetRows = tierValue(DOT_ROW_TIERS, stage, 14);
+        let rows = Math.min(targetRows, Math.floor((availH + gap) / (11 + gap)));
+        rows = Math.max(10, rows);
         const tileW = (safeW - padX * 2 - gap * (cols - 1)) / cols;
-        const availH = Math.max(300, H - 132); // never reach the paddle lane
-        const rows = Math.max(16, Math.min(20, Math.floor((availH + gap) / (tileW + gap))));
-        const tile = Math.max(12, Math.min(tileW, (availH - gap * (rows - 1)) / rows));
+        const tileH = Math.max(8, Math.min(tileW, (availH - gap * (rows - 1)) / rows));
+        const shape = getDotShape(stage);
         const artIndex = getDotArtIndex(stage);
         const channelA = Math.max(1, Math.round(cols * 0.10));
         const channelB = Math.min(cols - 2, Math.round(cols * 0.90) - 1);
 
+        const artRows = Math.min(rows, Math.max(6, Math.round(rows * 0.86)));
+        const artCols = Math.min(cols - 4, Math.max(5, Math.round(artRows * (shape.detail[0].length / shape.detail.length) * (tileH / tileW))));
+        const col0 = Math.floor((cols - artCols) / 2);
+        const row0 = Math.floor((rows - artRows) / 2);
+
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
             if (c === channelA || c === channelB) continue;
-            const u = cols === 1 ? 0.5 : c / (cols - 1);
-            const v = rows === 1 ? 0.5 : r / (rows - 1);
-            const accent = isDotArtPixel(artIndex, u, v);
+            let accent = false;
+            if (c >= col0 && c < col0 + artCols && r >= row0 && r < row0 + artRows) {
+              const u = (c - col0 + 0.5) / artCols;
+              const v = (r - row0 + 0.5) / artRows;
+              accent = dotArtPixel(shape, u, v);
+            }
             const frame = (r === 0 || r === rows - 1 || c === 0 || c === cols - 1);
             const hp = (frame && (r + c) % 5 === 0) ? 2 : 1; // only part of the frame is armoured
             bricks.push({
-              x: padX + c * (tile + gap),
-              y: topOffset + r * (tile + gap),
-              w: tile,
-              h: tile,
+              x: padX + c * (tileW + gap),
+              y: topOffset + r * (tileH + gap),
+              w: tileW,
+              h: tileH,
               hp: hp,
               maxHp: hp,
               unbreakable: false,
               dot: true,
               accent: accent,
               band: r < rows * 0.38 ? 0 : (r < rows * 0.72 ? 1 : 2),
-              tint: artIndex
+              tint: accent ? artIndex : 0
             });
           }
         }
 
         if (!bricks.length) {
-          bricks.push({ x: padX, y: topOffset, w: tile, h: tile, hp: 1, maxHp: 1, unbreakable: false, dot: true, accent: false, band: 0, tint: 0 });
+          bricks.push({ x: padX, y: topOffset, w: tileW, h: tileH, hp: 1, maxHp: 1, unbreakable: false, dot: true, accent: false, band: 0, tint: 0 });
         }
       }
 
@@ -1856,113 +2517,18 @@
       }
 
       function generateStageBricks(stage) {
-        bricks = [];
-        if (isDotBonusStage(stage)) {
-          buildDotBonusStage(stage);
+        const s = Math.min(1000, Math.max(1, Math.floor(stage || 1)));
+        if (isDotBonusStage(s)) {
+          buildDotBonusStage(s);
           return;
         }
-        const safeW = Math.max(260, W);
-        const safeH = Math.max(320, H);
-        const isBoss = stage % 10 === 0;
-        const isApexBoss = stage % 25 === 0;
-        const cols = stage < 25 ? 8 : (stage < 150 ? 9 : 10);
-        const rows = isApexBoss
-          ? 11
-          : (isBoss ? Math.min(10, 7 + Math.floor(stage / 200)) : Math.min(10, 5 + Math.floor(stage / 120)));
-
-        const padX = 11;
-        const gap = cols >= 10 ? 3.5 : 4;
-        const topOffset = 44;
-        const brickW = (safeW - padX * 2 - gap * (cols - 1)) / cols;
-        const brickH = Math.max(14, Math.min(21, (safeH * 0.36) / rows));
-
-        const patternNames = ['WALL', 'CHECKER', 'DIAMOND', 'FORTRESS', 'TUNNEL', 'PYRAMID', 'WAVE', 'SPIRAL', 'ARMOR', 'OMEGA'];
-        const pattern = isBoss ? 'BOSS' : patternNames[stage % patternNames.length];
-        const midC = (cols - 1) / 2;
-        const midR = (rows - 1) / 2;
-        const baseHpFloor = 1 + Math.floor((stage - 1) / 95);
-
-        for (let r = 0; r < rows; r++) {
-          for (let c = 0; c < cols; c++) {
-            let place = false;
-            let hp = baseHpFloor;
-            let unbreakable = false;
-            const rnd = hashCoord(r, c, stage);
-
-            if (pattern === 'BOSS') {
-              place = true;
-              const distCenter = Math.abs(c - midC) + Math.abs(r - midR);
-              const bossCoreHp = Math.min(15, baseHpFloor + (isApexBoss ? 4 : 2));
-              if (distCenter <= 2.4) {
-                hp = bossCoreHp;
-              } else if (r === rows - 1 && (c === 1 || c === cols - 2) && stage >= 15) {
-                unbreakable = true;
-              } else {
-                hp = Math.min(12, Math.max(baseHpFloor, Math.floor(bossCoreHp * 0.72)));
-              }
-            } else if (pattern === 'WALL') {
-              place = true;
-            } else if (pattern === 'CHECKER') {
-              place = ((r + c) % 2 === 0) || (stage > 120 && rnd < 0.45);
-            } else if (pattern === 'DIAMOND') {
-              const d = Math.abs(c - midC) / midC + Math.abs(r - midR) / Math.max(1, midR);
-              place = d <= 1.18;
-            } else if (pattern === 'FORTRESS') {
-              place = (r === 0 || r === rows - 1 || c === 0 || c === cols - 1 || (Math.abs(c - midC) < 1.5 && r > 1));
-              if (r === rows - 1 && (c === 1 || c === cols - 2) && stage >= 20) unbreakable = true;
-            } else if (pattern === 'TUNNEL') {
-              place = !(Math.abs(c - midC) < 1.1 && r >= rows - 2);
-              if (r === rows - 1 && Math.abs(c - midC) >= 1.1 && Math.abs(c - midC) <= 2.2 && stage >= 15) unbreakable = true;
-            } else if (pattern === 'PYRAMID') {
-              const span = ((r + 1) / rows) * (cols / 2) + 0.65;
-              place = Math.abs(c - midC) <= span;
-            } else if (pattern === 'WAVE') {
-              place = Math.sin(c * 0.9 + r * 0.75) > -0.35;
-            } else if (pattern === 'SPIRAL') {
-              const ring = Math.max(Math.abs(c - midC), Math.abs(r - midR));
-              const ang = Math.atan2(r - midR, c - midC);
-              place = Math.sin(ring * 1.4 + ang * 2) > -0.25;
-            } else if (pattern === 'ARMOR') {
-              place = true;
-              if (r % 2 === 0) hp += 2;
-            } else if (pattern === 'OMEGA') {
-              const edge = r === 0 || r === rows - 1 || c === 0 || c === cols - 1;
-              const cross = Math.abs(c - midC) < 1.2 || Math.abs(r - midR) < 1.2;
-              place = edge || cross || rnd < 0.35;
-              if (edge && stage >= 60 && (r + c) % 3 === 0) unbreakable = true;
-            }
-
-            if (!place) continue;
-
-            if (!unbreakable && pattern !== 'BOSS') {
-              const bonusTier = Math.floor(rnd * (1 + stage / 180));
-              hp = Math.min(15, baseHpFloor + bonusTier + (r < 2 ? 1 : 0));
-            }
-
-            bricks.push({
-              x: padX + c * (brickW + gap),
-              y: topOffset + r * (brickH + gap),
-              w: brickW,
-              h: brickH,
-              hp: unbreakable ? 99 : hp,
-              maxHp: unbreakable ? 99 : hp,
-              unbreakable
-            });
-          }
+        if (isShapeStage(s)) {
+          buildShapeStage(s, getShapeForStage(s));
+          return;
         }
-
-        if (!bricks.some(b => !b.unbreakable)) {
-          bricks.push({
-            x: padX,
-            y: topOffset,
-            w: brickW,
-            h: brickH,
-            hp: baseHpFloor,
-            maxHp: baseHpFloor,
-            unbreakable: false
-          });
-        }
+        buildGeometryStage(s);
       }
+
 
       function resetPaddleAndBall() {
         const diff = getStageDifficulty(currentStage);
@@ -2383,7 +2949,7 @@
                   br.hp -= isPiercing ? 99 : 1;
                   if (br.hp <= 0) {
                     const style = br.dot
-                      ? (br.accent ? DOT_ACCENTS[br.tint || 0] : DOT_BANDS[br.band || 0])
+                      ? (br.accent ? DOT_ACCENTS[(br.tint || 0) % DOT_ACCENTS.length] : DOT_BANDS[br.band || 0])
                       : getBrickStyle(br.maxHp);
                     combo++;
                     // Tiny dot bricks are worth less than a full brick so one bonus stage
@@ -2618,7 +3184,7 @@
         bricks.forEach(br => {
           if (br.dot) {
             // Flat fill (no glow shader) keeps a 300+ brick dot wall at 60fps.
-            const palette = br.accent ? DOT_ACCENTS[br.tint || 0] : DOT_BANDS[br.band || 0];
+            const palette = br.accent ? DOT_ACCENTS[(br.tint || 0) % DOT_ACCENTS.length] : DOT_BANDS[br.band || 0];
             const damaged = br.hp < br.maxHp;
             ctx.fillStyle = damaged ? 'rgba(15,23,42,0.9)' : palette.fill;
             ctx.fillRect(br.x, br.y, br.w, br.h);
@@ -2629,6 +3195,24 @@
               ctx.fillStyle = br.accent ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.10)';
               ctx.fillRect(br.x + br.w * 0.24, br.y + br.h * 0.24, br.w * 0.52, br.h * 0.52);
             }
+            return;
+          }
+          if (br.accent) {
+            // 'eyes', 'noses' and other silhouette highlights: bright neon gems.
+            const palette = DOT_ACCENTS[(br.tint || 0) % DOT_ACCENTS.length];
+            ctx.save();
+            drawRoundedRect(br.x, br.y, br.w, br.h, 4);
+            ctx.fillStyle = br.hp < br.maxHp ? 'rgba(15,23,42,0.92)' : palette.fill;
+            ctx.fill();
+            ctx.globalAlpha = 0.34;
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = palette.glow;
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+            ctx.lineWidth = 1.2;
+            ctx.strokeStyle = br.hp < br.maxHp ? 'rgba(148,163,184,0.65)' : '#ffffff';
+            ctx.stroke();
+            ctx.restore();
             return;
           }
           const style = getBrickStyle(br.hp);

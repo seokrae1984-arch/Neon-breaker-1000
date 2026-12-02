@@ -6,7 +6,7 @@
 | 항목 | 값 |
 | --- | --- |
 | applicationId | `com.seokrae.neonbreaker1000` |
-| versionName / versionCode | 1.0.3 / 4 |
+| versionName / versionCode | 1.0.4 / 5 |
 | compileSdk / targetSdk / minSdk | 36 / 36 / 24 (Android 7.0+) |
 | AGP / Gradle / Kotlin / JDK | 8.7.3 / 8.9 / 2.0.21 / 17 |
 | 광고 SDK | `com.google.android.gms:play-services-ads:23.6.0` |
@@ -133,17 +133,17 @@ WebView용 스타일 몇 줄. 게임 로직은 손대지 않습니다.
 
 | 산출물 | 크기 | SHA-256 |
 | --- | --- | --- |
-| `app-debug.apk` (서명됨, 폰에 바로 설치) — `1.0.3 / vc4` | 7,181,882 B (6.9 MB) | `f8ecdcae406aae204892b1e3f10147462e76c93f43629bfc740fa12ecef9bbc5` |
-| `app-release.aab` (서명됨, R8 적용) — `1.0.3 / vc4` | 4,347,333 B (4.1 MB) | `cc69da4ec00e536fa77d89ef15231df600b0865c6a51a3b2049ae8d338b09046` |
+| `app-debug.apk` (서명됨, 폰에 바로 설치) — `1.0.4 / vc5` | 7,186,142 B (6.9 MB) | `00d4c37463e65435d1b11b349748a750cfe666c9e06d93226a30e29d15db9edc` |
+| `app-release.aab` (서명됨, R8 적용) — `1.0.4 / vc5` | 4,350,447 B (4.1 MB) | `725e42b7ae4133ed44e8278c0e097a8d7aa7848708f94a41d8efcee8a9cd076d` |
 
 확인한 항목:
 
-- `aapt dump badging`: package `com.seokrae.neonbreaker1000`, versionCode 4 / versionName 1.0.3, minSdk 24,
+- `aapt dump badging`: package `com.seokrae.neonbreaker1000`, versionCode 5 / versionName 1.0.4, minSdk 24,
   targetSdk 36(Android 16), launcher activity `MainActivity`, label `NEON BREAKER 1000`
 - APK 안에 `assets/index.html`, `js/tailwind.min.js`, `css/fonts.css`, 폰트 4종이 모두 포함됨
 - `apksigner verify`: debug 인증서로 서명됨
 - AAB: 업로드 키스토어로 서명됨, `jarsigner -verify` → `jar verified.` (인증서 만료 2054-04-16)
-- APK·AAB 모두 같은 `assets/index.html`(138,194 B, sha256 `9f85dc3f…`)을 담고 있고 `shadowBlur` 0건
+- APK·AAB 모두 같은 `assets/index.html`(157,008 B, sha256 `21f59484…`)을 담고 있고 `shadowBlur` 0건
 - R8(코드·리소스 축소) release 빌드 통과
 
 ## 7. 발열 최적화 (1.0.3)
@@ -158,7 +158,19 @@ WebView용 스타일 몇 줄. 게임 로직은 손대지 않습니다.
 - **풀 상한** — `particles` 80개, `shockwaves` 12개. 27구 공이 도트 벽을 한 번에 깨도 부하가 폭증하지 않습니다.
 - **해상도 배율** — `dpr` 상한을 2 → 1.5 로 낮춰 3x 기기에서 픽셀 연산량을 약 34% 줄였습니다.
 
-## 8. 알려진 제약
+## 8. 스테이지 모양 다양화 (1.0.4)
+
+퀘스트 벽돌이 직사각형 위주로 단조롭다는 요청에 맞춰 1~1,000 스테이지를 다시 짰습니다.
+
+- **24가지 실루엣** — 고양이(CAT)·강아지(DOG)·물병(BOTTLE)·별(STAR)·인형(DOLL)·로켓·하트·왕관·나비·물고기·사과·우산·나무·유령·초승달·번개·트로피·보석·스마일·인베이더·꽃·버섯·아이스크림·돛단배.
+  `'#'`은 일반 벽돌, `'@'`는 강조 벽돌(HP +1, 네온 핑크)로 눈·코·병뚜껑·목줄이 드러납니다.
+- **스테이지 배분(결정적)** — 3스테이지와 5의 배수는 도트 보너스, `stage % 5 ∈ {1,2,4}`는 실루엣, `% 5 == 3`은 기존 기하 패턴(DIAMOND·PYRAMID·WAVE·SPIRAL 등 10종)이 5스테이지 간격으로 돌아갑니다.
+- **초반 배치** — 1 CAT, 2 DOG, 4 BOTTLE, 6 STAR, 7 DOLL, 9 ROCKET, 11 HEART, 12 CROWN. 첫 25스테이지는 컴팩트(8~9줄) 마스크만 씁니다.
+- **줄 수 성장** — 기하 5→16줄(8스테이지 6줄, 38스테이지 8줄, 898스테이지 16줄), 실루엣 9→15~16줄(받침대 포함), 도트 14→24줄. 650스테이지부터 받침 양끝에 방어용 `unbreakable` 벽돌 2개가 붙습니다.
+- **후반 난이도** — 900스테이지 기준 공 속도 994px/s(1스테이지 325), 패들 12%(24%), 평균 벽돌 HP 8.3(1.7), 최대 HP 16. `getStageDifficulty`에 751~1000 구간 추가 가속(`lateT`)을 넣었습니다.
+- **검증** — `tools/verify_stage_shapes.py`가 1~1,000 전 구간을 320×520 / 390×660 / 412×780 세 화면 크기에서 돌려 깰 수 있는 벽돌 1개 이상, 겹침 0, 화면 이탈 0, 패들 위 여백 78px 이상, 벽돌 최소 8px을 확인합니다. 미리보기는 `tools/render_stage_preview.py`.
+
+## 9. 알려진 제약
 
 - 전면광고는 **캐시된 광고가 없으면 건너뜁니다.** 네트워크가 없거나 광고 재고가 없어도 게임은 항상 이어집니다.
 - 배너는 화면 하단 고정이며 게임 화면과 겹치지 않습니다(세로 모드 기준 약 50~60dp 차지).
