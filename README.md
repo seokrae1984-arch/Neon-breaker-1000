@@ -6,8 +6,8 @@
 | 항목 | 값 |
 | --- | --- |
 | applicationId | `com.seokrae.neonbreaker1000` |
-| versionName / versionCode | 1.0.0 / 1 |
-| compileSdk / targetSdk / minSdk | 35 / 35 / 24 (Android 7.0+) |
+| versionName / versionCode | 1.0.3 / 4 |
+| compileSdk / targetSdk / minSdk | 36 / 36 / 24 (Android 7.0+) |
 | AGP / Gradle / Kotlin / JDK | 8.7.3 / 8.9 / 2.0.21 / 17 |
 | 광고 SDK | `com.google.android.gms:play-services-ads:23.6.0` |
 | 방향 | 세로 고정(portrait), 전체화면(immersive) |
@@ -108,9 +108,11 @@ python3 tools/build_index_html.py    # downloads/...html → assets/index.html �
 python3 tools/gen_icons.py           # 아이콘 다시 만들기(선택)
 
 # 검증 (asset과 MainActivity를 읽어서 자체 점검)
-python3 tools/verify_exit_and_back.py  # EXIT GAME 버튼 + 안드로이드 뒤로가기 연동
-python3 tools/verify_hud_width.py      # 상단 HUD가 좁은 화면에서 잘리지 않는지
-python3 tools/verify_lives_hud.py      # ❤️ ×N 목숨 배지
+python3 tools/verify_exit_and_back.py      # EXIT GAME 버튼 + 안드로이드 뒤로가기 연동
+python3 tools/verify_hud_width.py          # 상단 HUD가 좁은 화면에서 잘리지 않는지
+python3 tools/verify_lives_hud.py          # ❤️ ×N 목숨 배지
+python3 tools/verify_ball_brick_collision.py  # 도트 보너스 공-벽돌 충돌(터널링) 방지
+python3 tools/verify_render_perf.py        # 발열 최적화: shadowBlur 0건, 60fps 상한, 유휴 렌더, 파티클 상한
 ```
 
 `build_index_html.py`가 하는 일은 3가지뿐입니다: CDN → 로컬 파일, HTML 하단 광고 자리 제거(네이티브 배너가 대신함),
@@ -127,26 +129,36 @@ WebView용 스타일 몇 줄. 게임 로직은 손대지 않습니다.
 
 ## 6. 검증 상태
 
-**이 프로젝트는 로컬 Gradle 빌드로 실제 컴파일·패키징까지 검증했습니다** (JDK 17.0.21 + Android SDK 35 + Gradle 8.9).
+**이 프로젝트는 로컬 Gradle 빌드로 실제 컴파일·패키징까지 검증했습니다** (JDK 17.0.21 + Android SDK 36 + Gradle 8.9).
 
 | 산출물 | 크기 | SHA-256 |
 | --- | --- | --- |
-| `app-debug.apk` (서명됨, 폰에 바로 설치) | 6,693,880 B (6.4 MB) | `f1bc6ef5ce2aa5d92c2cc89131ecb0d435fc178bc4a562be0e43b3af78ff65e1` |
-| `app-release.aab` (unsigned, R8 적용) | 3,854,547 B (3.7 MB) | `1e4cd7f7420aec5642a82ce22b2fcc00cc5dc9252e26a58ee4d6acf95843458d` |
+| `app-debug.apk` (서명됨, 폰에 바로 설치) — `1.0.3 / vc4` | 7,181,882 B (6.9 MB) | `f8ecdcae406aae204892b1e3f10147462e76c93f43629bfc740fa12ecef9bbc5` |
+| `app-release.aab` (서명됨, R8 적용) — `1.0.3 / vc4` | 4,347,333 B (4.1 MB) | `cc69da4ec00e536fa77d89ef15231df600b0865c6a51a3b2049ae8d338b09046` |
 
 확인한 항목:
 
-- `aapt dump badging`: package `com.seokrae.neonbreaker1000`, versionCode 1 / versionName 1.0.0, minSdk 24,
-  targetSdk 35, launcher activity `MainActivity`, label `NEON BREAKER 1000`
+- `aapt dump badging`: package `com.seokrae.neonbreaker1000`, versionCode 4 / versionName 1.0.3, minSdk 24,
+  targetSdk 36(Android 16), launcher activity `MainActivity`, label `NEON BREAKER 1000`
 - APK 안에 `assets/index.html`, `js/tailwind.min.js`, `css/fonts.css`, 폰트 4종이 모두 포함됨
 - `apksigner verify`: debug 인증서로 서명됨
-- AAB: 서명 엔트리 없음(의도된 unsigned), `base/manifest` + `base/assets` 포함 174 엔트리
+- AAB: 업로드 키스토어로 서명됨, `jarsigner -verify` → `jar verified.` (인증서 만료 2054-04-16)
+- APK·AAB 모두 같은 `assets/index.html`(138,194 B, sha256 `9f85dc3f…`)을 담고 있고 `shadowBlur` 0건
 - R8(코드·리소스 축소) release 빌드 통과
 
-참고: 이 작업 환경은 메모리가 작아 `-Xmx3072m`에서 R8 중 OOM이 발생했고, `-Xmx2048m`으로 낮춰 성공했습니다
-(현재 `gradle.properties` 값). GitHub Actions 러너(7 GB)에서도 그대로 동작합니다.
+## 7. 발열 최적화 (1.0.3)
 
-## 7. 알려진 제약
+사용자 폰에서 발열이 보고되어 넣은 변경입니다. 네온 비주얼은 유지하면서 GPU 작업을 줄였습니다.
+
+- **`ctx.shadowBlur` 전면 제거(0건)** — 벽돌·공·패들·캡슐·실드·메테오·파티클·플로팅 텍스트·안내 문구의
+  가우시안 블러를 반투명 굵은 stroke / 2겹 원/사각형 / 오프셋 텍스트로 대체했습니다.
+- **60fps 상한** — 120Hz 화면에서 초당 120번 그리던 것을 `1000/60ms` 간격으로 제한했습니다.
+- **정지 화면 절전** — `MENU`·`PAUSED`·`STAGE_CLEAR`·`GAME_OVER` 에서는 상태가 바뀔 때 1회만 그리고
+  이후 250ms(4fps) 저주기로만 갱신합니다. `document.hidden` 이면 update·render 를 모두 멈춥니다.
+- **풀 상한** — `particles` 80개, `shockwaves` 12개. 27구 공이 도트 벽을 한 번에 깨도 부하가 폭증하지 않습니다.
+- **해상도 배율** — `dpr` 상한을 2 → 1.5 로 낮춰 3x 기기에서 픽셀 연산량을 약 34% 줄였습니다.
+
+## 8. 알려진 제약
 
 - 전면광고는 **캐시된 광고가 없으면 건너뜁니다.** 네트워크가 없거나 광고 재고가 없어도 게임은 항상 이어집니다.
 - 배너는 화면 하단 고정이며 게임 화면과 겹치지 않습니다(세로 모드 기준 약 50~60dp 차지).
