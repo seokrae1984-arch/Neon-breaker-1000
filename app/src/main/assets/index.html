@@ -78,6 +78,34 @@
       50% { background-position: 100% 50%; }
       100% { background-position: 0% 50%; }
     }
+    /* --- Grand Finale (stage 1,000 cleared) ---------------------------------- */
+    #finaleModal {
+      background: radial-gradient(circle at 50% 16%, rgba(34, 211, 238, 0.22) 0%, rgba(76, 29, 149, 0.42) 38%, rgba(3, 7, 18, 0.95) 78%);
+    }
+    .finale-card {
+      background: linear-gradient(160deg, rgba(8, 15, 32, 0.97), rgba(45, 12, 60, 0.97));
+      border: 2px solid rgba(232, 121, 249, 0.7);
+      box-shadow: 0 0 34px rgba(232, 121, 249, 0.45), 0 0 90px rgba(34, 211, 238, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+      animation: finaleCardIn 420ms cubic-bezier(.2, 1.4, .4, 1) both;
+    }
+    @keyframes finaleCardIn {
+      0% { opacity: 0; transform: scale(0.84) translateY(14px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    #finaleTrophy {
+      animation: finaleTrophy 1.6s ease-in-out infinite;
+    }
+    @keyframes finaleTrophy {
+      0%, 100% { transform: translateY(0) scale(1); filter: drop-shadow(0 0 14px rgba(251, 191, 36, 0.85)); }
+      50% { transform: translateY(-5px) scale(1.07); filter: drop-shadow(0 0 26px rgba(251, 191, 36, 1)); }
+    }
+    #finaleTitle {
+      animation: finaleGlow 2.4s ease-in-out infinite;
+    }
+    @keyframes finaleGlow {
+      0%, 100% { text-shadow: 0 0 10px rgba(34, 211, 238, 0.85), 0 0 24px rgba(232, 121, 249, 0.55); }
+      50% { text-shadow: 0 0 18px rgba(232, 121, 249, 0.95), 0 0 40px rgba(34, 211, 238, 0.8); }
+    }
     .glass-panel {
       background: rgba(9, 13, 28, 0.92);
       backdrop-filter: blur(14px);
@@ -330,6 +358,28 @@
         </div>
       </div>
 
+      <!-- Grand Finale: the stage 1,000 clear screen (replaces the normal clear card) -->
+      <div id="finaleModal" class="absolute inset-0 hidden items-center justify-center p-4 z-30" role="dialog" aria-modal="true" aria-label="🏆 GRAND FINALE · ALL 1,000 STAGES CLEARED!">
+        <div class="finale-card w-full max-w-sm rounded-2xl p-5 text-center max-h-full overflow-y-auto">
+          <div id="finaleTrophy" style="font-size:54px;line-height:1;">🏆</div>
+          <div class="inline-block mt-2 px-3 py-1 rounded-full text-[10px] font-arcade font-black tracking-[0.18em] bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/50">QUEST COMPLETE · 1,000 / 1,000</div>
+          <h2 id="finaleTitle" class="font-arcade text-lg font-black text-white tracking-wide mt-2 leading-tight">🏆 GRAND FINALE · ALL 1,000 STAGES CLEARED!</h2>
+          <p class="text-slate-200 text-xs mt-2 leading-snug">
+            You shattered every neon wall in the galaxy — the Singularity has fallen.<br/>
+            <span class="text-cyan-300 font-semibold">NEON BREAKER CHAMPION</span>, thanks for playing!
+          </p>
+          <div class="my-3 rounded-xl bg-slate-950/70 border border-cyan-500/30 px-3 py-2.5 text-left">
+            <div class="flex items-center justify-between text-[11px] font-arcade text-slate-300"><span>FINAL SCORE</span><span id="finaleScore" class="text-white font-black">0</span></div>
+            <div class="flex items-center justify-between text-[11px] font-arcade text-amber-200 mt-1"><span>GRAND BONUS</span><span id="finaleBonus" class="font-black">+0 PT</span></div>
+            <div class="flex items-center justify-between text-[11px] font-arcade text-cyan-200 mt-1"><span>TOTAL PT</span><span id="finalePoints" class="font-black">0</span></div>
+          </div>
+          <div class="flex flex-col gap-2.5">
+            <button id="finalePlayAgainBtn" type="button" class="neon-btn w-full py-3.5 rounded-xl font-arcade font-extrabold text-white text-sm tracking-wider uppercase">PLAY AGAIN (STAGE 1)</button>
+            <button id="finaleStageSelectBtn" type="button" class="w-full py-2.5 rounded-xl bg-slate-900/95 hover:bg-slate-800 border border-slate-700 text-slate-200 font-arcade text-xs font-bold tracking-wider uppercase transition">STAGE SELECT</button>
+          </div>
+        </div>
+      </div>
+
       <!-- AdMob Interstitial Ad Slot Overlay (Triggered on NEXT STAGE & RETRY) -->
       <div id="adOverlayModal" class="absolute inset-0 bg-black/90 backdrop-blur-md hidden items-center justify-center p-5 z-40">
         <div class="w-full max-w-sm rounded-2xl bg-slate-900 border-2 border-amber-400/60 p-5 text-center shadow-2xl relative">
@@ -499,6 +549,13 @@
       const exitConfirmDesc = document.getElementById('exitConfirmDesc');
       const confirmExitBtn = document.getElementById('confirmExitBtn');
       const cancelExitBtn = document.getElementById('cancelExitBtn');
+
+      const finaleModal = document.getElementById('finaleModal');
+      const finaleScoreEl = document.getElementById('finaleScore');
+      const finaleBonusEl = document.getElementById('finaleBonus');
+      const finalePointsEl = document.getElementById('finalePoints');
+      const finalePlayAgainBtn = document.getElementById('finalePlayAgainBtn');
+      const finaleStageSelectBtn = document.getElementById('finaleStageSelectBtn');
 
       const adOverlayModal = document.getElementById('adOverlayModal');
       const adSlotTag = document.getElementById('adSlotTag');
@@ -986,6 +1043,28 @@
         stageClear() {
           [523.25, 659.25, 783.99, 1046.5].forEach((n, idx) => {
             setTimeout(() => this.playTone(n, 'triangle', 0.16, 0.2), idx * 90);
+          });
+        }
+        // Grand Finale fanfare: a rising C-major run into a wide held chord, then a
+        // shimmering octave sparkle. Self-synthesised, like every other sound here.
+        grandFinale() {
+          this.init();
+          if (this.muted || !this.ctx) return;
+          const t = this.ctx.currentTime;
+          const run = [
+            [0.00, 523.25, 'triangle', 0.20, 0.26],
+            [0.16, 659.25, 'triangle', 0.20, 0.26],
+            [0.32, 783.99, 'triangle', 0.22, 0.28],
+            [0.48, 1046.50, 'triangle', 0.24, 0.34],
+            [0.72, 523.25, 'triangle', 0.15, 1.30],
+            [0.72, 659.25, 'triangle', 0.14, 1.30],
+            [0.72, 783.99, 'triangle', 0.14, 1.30],
+            [0.72, 1046.50, 'sine', 0.17, 1.40],
+            [0.74, 1567.98, 'sine', 0.10, 1.10],
+            [1.30, 2093.00, 'sine', 0.09, 0.55]
+          ];
+          run.forEach(([at, freq, type, vol, dur]) => {
+            this.toneAt(t + at, freq, freq, type, dur, vol);
           });
         }
         gameOver() {
@@ -1548,12 +1627,15 @@
       };
 
       // --- 6. 1,000-Stage Sector & Difficulty Engine ---
+      // The five sectors only split the stage-select grid. The real difficulty comes from
+      // DIFFICULTY_CURVE below, which is interpolated stage by stage so nothing ever jumps
+      // (except the deliberate wall at stage 950, where the endgame begins).
       const SECTORS = [
-        { id: 1, min: 1,   max: 100,  name: 'SECTOR 01: NEON DAWN',   baseSpeed: 325, ceilingSpeed: 425, accelPerSec: 4.5,  maxSpeedMult: 1.55, paddleRatio: 0.245, dropChance: 0.29 },
-        { id: 2, min: 101, max: 250,  name: 'SECTOR 02: CYBER GRID',  baseSpeed: 420, ceilingSpeed: 545, accelPerSec: 6.5,  maxSpeedMult: 1.65, paddleRatio: 0.218, dropChance: 0.26 },
-        { id: 3, min: 251, max: 500,  name: 'SECTOR 03: PLASMA CORE', baseSpeed: 530, ceilingSpeed: 685, accelPerSec: 9.5,  maxSpeedMult: 1.78, paddleRatio: 0.192, dropChance: 0.23 },
-        { id: 4, min: 501, max: 750,  name: 'SECTOR 04: HYPERNOVA',   baseSpeed: 650, ceilingSpeed: 840, accelPerSec: 13.0, maxSpeedMult: 1.92, paddleRatio: 0.166, dropChance: 0.20 },
-        { id: 5, min: 751, max: 1000, name: 'SECTOR 05: SINGULARITY', baseSpeed: 780, ceilingSpeed: 1020,accelPerSec: 17.5, maxSpeedMult: 2.10, paddleRatio: 0.140, dropChance: 0.17 }
+        { id: 1, min: 1,   max: 100,  name: 'SECTOR 01: NEON DAWN' },
+        { id: 2, min: 101, max: 250,  name: 'SECTOR 02: CYBER GRID' },
+        { id: 3, min: 251, max: 500,  name: 'SECTOR 03: PLASMA CORE' },
+        { id: 4, min: 501, max: 750,  name: 'SECTOR 04: HYPERNOVA' },
+        { id: 5, min: 751, max: 1000, name: 'SECTOR 05: SINGULARITY' }
       ];
 
       function getSectorForStage(stage) {
@@ -1561,21 +1643,73 @@
         return SECTORS.find(sec => s >= sec.min && s <= sec.max) || SECTORS[SECTORS.length - 1];
       }
 
-      function getStageDifficulty(stage) {
-        const s = Math.min(1000, Math.max(1, stage));
-        const sec = getSectorForStage(s);
-        const span = Math.max(1, sec.max - sec.min);
-        const localT = (s - sec.min) / span;
-        const globalT = (s - 1) / 999;
+      // [stage, ballSpeed px/s, accelPerSec, maxSpeedMult, paddleRatio, dropChance]
+      //   1 - 10    : gentle intro. 250 -> 270 px/s, 29% paddle, 35% item drops.
+      //   11 - 949  : one long smooth climb, a hair harder every single stage.
+      //   950 - 1000: endgame. 850 -> 1,080+ px/s, 11.5% paddle, much faster ramp.
+      const DIFFICULTY_CURVE = [
+        [1,     250,  2.4, 1.42, 0.290, 0.350],
+        [10,    270,  3.0, 1.44, 0.290, 0.350],
+        [25,    288,  3.5, 1.46, 0.283, 0.340],
+        [50,    305,  4.0, 1.48, 0.275, 0.330],
+        [100,   335,  4.8, 1.52, 0.262, 0.315],
+        [200,   372,  5.8, 1.57, 0.247, 0.297],
+        [300,   412,  6.8, 1.62, 0.233, 0.280],
+        [400,   455,  7.9, 1.67, 0.220, 0.264],
+        [500,   500,  9.0, 1.72, 0.207, 0.249],
+        [600,   545, 10.1, 1.77, 0.196, 0.235],
+        [700,   590, 11.2, 1.82, 0.186, 0.222],
+        [800,   640, 12.5, 1.87, 0.174, 0.209],
+        [850,   672, 13.3, 1.90, 0.168, 0.203],
+        [900,   726, 14.2, 1.93, 0.160, 0.196],
+        [949,   800, 15.4, 1.98, 0.150, 0.188],
+        [950,   850, 18.5, 2.02, 0.115, 0.180],
+        [975,   950, 21.0, 2.10, 0.115, 0.172],
+        [1000, 1080, 24.0, 2.20, 0.115, 0.165]
+      ];
 
-        const lateT = Math.max(0, (s - 750) / 250); // 0 until stage 751, 1 at stage 1000
+      const ENDGAME_STAGE = 950;
+      const FINAL_STAGE = 1000;
+
+      function lerpValue(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function getStageDifficulty(stage) {
+        const s = Math.min(1000, Math.max(1, Math.floor(stage || 1)));
+        let i = 0;
+        while (i < DIFFICULTY_CURVE.length - 2 && s > DIFFICULTY_CURVE[i + 1][0]) i++;
+        const a = DIFFICULTY_CURVE[i];
+        const b = DIFFICULTY_CURVE[i + 1];
+        const span = Math.max(1, b[0] - a[0]);
+        const t = Math.max(0, Math.min(1, (s - a[0]) / span));
         return {
-          baseBallSpeed: (sec.baseSpeed + (sec.ceilingSpeed - sec.baseSpeed) * localT + globalT * 40) * (1 + lateT * 0.06),
-          accelPerSec: sec.accelPerSec + localT * 2.5 + lateT * 1.6,
-          maxSpeedMult: sec.maxSpeedMult + localT * 0.1 + lateT * 0.08,
-          paddleWidthRatio: Math.max(0.118, sec.paddleRatio - localT * 0.022 - lateT * 0.006),
-          dropChance: Math.max(0.15, sec.dropChance - localT * 0.025)
+          baseBallSpeed: lerpValue(a[1], b[1], t),
+          accelPerSec: lerpValue(a[2], b[2], t),
+          maxSpeedMult: lerpValue(a[3], b[3], t),
+          paddleWidthRatio: lerpValue(a[4], b[4], t),
+          dropChance: lerpValue(a[5], b[5], t),
+          endgame: s >= ENDGAME_STAGE
         };
+      }
+
+      // Stage 1,000 is the last stage of the quest: clearing it opens the Grand Finale
+      // instead of a "next stage" card, because there is no stage 1,001.
+      const GRAND_FINALE_BONUS = 250000;
+
+      function isGrandFinaleStage(stage) {
+        return Math.floor(stage || 0) >= FINAL_STAGE;
+      }
+
+      // Single source of truth for the stage-clear branch (kept DOM-free so the test
+      // harness can call it): clear bonus, whether the finale opens, and the next stage.
+      function resolveStageClear(stage, lives) {
+        const s = Math.min(FINAL_STAGE, Math.max(1, Math.floor(stage || 1)));
+        const bonus = s * 300 + Math.max(0, Math.floor(lives || 0)) * 200;
+        if (s >= FINAL_STAGE) {
+          return { finale: true, nextStage: null, bonus: bonus + GRAND_FINALE_BONUS };
+        }
+        return { finale: false, nextStage: s + 1, bonus: bonus };
       }
 
       function getStageThemeName(stage) {
@@ -1607,8 +1741,10 @@
       const GEOMETRY_NAMES = ['CYBER WALL', 'NEON MATRIX', 'PRISM DIAMOND', 'TWIN CITADEL', 'LASER TUNNEL', 'SYNTH PYRAMID', 'PLASMA WAVE', 'SPIRAL VAULT', 'TITANIUM GRID', 'OMEGA CORE'];
 
       // [fromStage, value] tables: rows climb as the quest advances.
-      const GEOMETRY_ROW_TIERS = [[1, 5], [6, 6], [12, 7], [30, 8], [60, 9], [90, 10], [150, 11], [220, 12], [330, 13], [480, 14], [650, 15], [820, 16]];
-      const DOT_ROW_TIERS = [[1, 14], [21, 15], [101, 17], [251, 19], [451, 20], [651, 22], [801, 24]];
+      // Stages 1-5 open with a 4-row wall and 6-10 with 5, so the very first screens are
+      // never a wall of bricks; from stage 11 the count creeps up one row at a time.
+      const GEOMETRY_ROW_TIERS = [[1, 4], [6, 5], [20, 6], [50, 7], [100, 8], [170, 9], [260, 10], [380, 11], [520, 12], [660, 13], [790, 14], [870, 15], [950, 16]];
+      const DOT_ROW_TIERS = [[1, 10], [20, 11], [60, 12], [120, 14], [260, 16], [460, 18], [660, 20], [810, 22], [950, 24]];
 
       function tierValue(tiers, stage, fallback) {
         let value = fallback;
@@ -2166,8 +2302,12 @@
       }
 
       function stageHpFloor(stage) {
-        const late = stage >= 800 ? 1 : 0;
-        return 1 + Math.floor((stage - 1) / 130) + late;
+        // One extra HP every 150 stages keeps the middle of the quest honest, then the
+        // last hundred stages add a hard endgame layer on top (950+ bricks take 9 hits
+        // before the top-to-bottom bands and the extra armour are even counted).
+        const climb = Math.floor((Math.max(1, stage) - 1) / 150);
+        const endgame = stage >= ENDGAME_STAGE ? 2 : (stage >= 900 ? 1 : 0);
+        return 1 + climb + endgame;
       }
 
       function stageArmorChance(stage) {
@@ -2447,7 +2587,8 @@
         PLAYING: 'PLAYING',
         PAUSED: 'PAUSED',
         STAGE_CLEAR: 'STAGE_CLEAR',
-        GAME_OVER: 'GAME_OVER'
+        GAME_OVER: 'GAME_OVER',
+        FINALE: 'FINALE'
       };
 
       let W = 400;
@@ -2782,6 +2923,49 @@
       }
 
       // --- 9. Simulation Step ---
+      // Grand Finale show: neon fireworks keep popping over the frozen stage while the
+      // congratulation card is up. Same capped particle pools the gameplay uses.
+      let finaleShowTime = 0;
+      let finaleBurstTimer = 0;
+
+      function updateFinaleShow(dt) {
+        finaleShowTime += dt;
+        finaleBurstTimer -= dt;
+        if (finaleBurstTimer <= 0) {
+          finaleBurstTimer = 0.24 + Math.random() * 0.26;
+          const palette = ['#22d3ee', '#f472b6', '#fbbf24', '#a3e635', '#e879f9', '#f8fafc'];
+          const color = palette[Math.floor(Math.random() * palette.length)];
+          const fx = W * (0.1 + Math.random() * 0.8);
+          const fy = H * (0.07 + Math.random() * 0.5);
+          spawnParticles(fx, fy, color, 20);
+          spawnShockwave(fx, fy, color, 52);
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 240 * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.life -= dt;
+          const t = 1 - Math.max(0, sw.life / sw.maxLife);
+          sw.r = 4 + (sw.maxR - 4) * t;
+          if (sw.life <= 0) shockwaves.splice(i, 1);
+        }
+
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y -= 36 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+      }
+
       function update(dt) {
         gridScrollY = (gridScrollY + 24 * dt) % 32;
         stars.forEach(s => {
@@ -2791,6 +2975,11 @@
             s.x = Math.random() * W;
           }
         });
+
+        if (gameState === GAME_STATE.FINALE) {
+          updateFinaleShow(dt);
+          return;
+        }
 
         if (gameState !== GAME_STATE.PLAYING) return;
 
@@ -2830,7 +3019,7 @@
         const slowFactor = slowTimer > 0 ? 0.78 : 1.0;
         const targetSpeed = (diff.baseBallSpeed + timeBoost) * slowFactor;
         if (speedIndicator) {
-          speedIndicator.textContent = `SPEED ${(targetSpeed / 325).toFixed(2)}x`;
+          speedIndicator.textContent = `SPEED ${(targetSpeed / 250).toFixed(2)}x`;
         }
 
         for (let i = balls.length - 1; i >= 0; i--) {
@@ -3080,54 +3269,42 @@
 
         const remainingBreakable = bricks.filter(b => !b.unbreakable).length;
         if (remainingBreakable === 0) {
+          const result = resolveStageClear(currentStage, lives);
           sfx.stageClear();
-          const clearBonus = currentStage * 300 + lives * 200;
-          addScore(clearBonus);
+          addScore(result.bonus);
 
-          if (currentStage < 1000) {
-            unlockStageUpTo(currentStage + 1);
-            gameState = GAME_STATE.STAGE_CLEAR;
-            const nextSt = currentStage + 1;
-            const showAd = (currentStage % 3 === 0);
-            showOverlay(
-              `STAGE ${currentStage} CLEAR!`,
-              'VICTORY!',
-              `Clear Bonus <strong class="text-emerald-300 font-arcade">+${clearBonus.toLocaleString()}</strong> PTS!<br/><span class="text-xs text-slate-400">${showAd ? `Proceed to Stage ${nextSt} after a short ad break.` : `Ready for Stage ${nextSt}!`}</span>`,
-              `NEXT STAGE (${nextSt}) ▶`,
-              () => {
-                hideOverlay();
-                if (!showAd) {
-                  startStage(nextSt, false);
-                  return;
-                }
-                window.AdBridge.showStageTransitionAd(nextSt, () => {
-                  startStage(nextSt, false);
-                });
-              },
-              'STAGE SELECT',
-              () => openStageModal()
-            );
-          } else {
-            gameState = GAME_STATE.STAGE_CLEAR;
-            showOverlay(
-              'GRAND CHAMPION!',
-              'ALL 1,000 STAGES CLEARED!',
-              `Unbelievable! You conquered all 1,000 neon stages!<br/>FINAL SCORE: <strong class="text-amber-300 font-arcade text-lg">${score.toLocaleString()}</strong>`,
-              'PLAY AGAIN FROM STAGE 1',
-              () => {
-                hideOverlay();
-                if (currentStage % 3 !== 0) {
-                  startStage(1, true);
-                  return;
-                }
-                window.AdBridge.showStageTransitionAd(1, () => {
-                  startStage(1, true);
-                });
-              },
-              'STAGE SELECT (1 - 1000)',
-              () => openStageModal()
-            );
+          if (result.finale) {
+            // Stage 1,000 cleared: no stage 1,001, no ad break, no clear card that just
+            // sits there — the Grand Finale screen takes over.
+            unlockStageUpTo(FINAL_STAGE);
+            saveData.finaleCleared = true;
+            persistSaveData();
+            showGrandFinale(result.bonus);
+            return;
           }
+
+          const nextSt = result.nextStage;
+          unlockStageUpTo(nextSt);
+          gameState = GAME_STATE.STAGE_CLEAR;
+          const showAd = (currentStage % 3 === 0);
+          showOverlay(
+            `STAGE ${currentStage} CLEAR!`,
+            'VICTORY!',
+            `Clear Bonus <strong class="text-emerald-300 font-arcade">+${result.bonus.toLocaleString()}</strong> PTS!<br/><span class="text-xs text-slate-400">${showAd ? `Proceed to Stage ${nextSt} after a short ad break.` : `Ready for Stage ${nextSt}!`}</span>`,
+            `NEXT STAGE (${nextSt}) ▶`,
+            () => {
+              hideOverlay();
+              if (!showAd) {
+                startStage(nextSt, false);
+                return;
+              }
+              window.AdBridge.showStageTransitionAd(nextSt, () => {
+                startStage(nextSt, false);
+              });
+            },
+            'STAGE SELECT',
+            () => openStageModal()
+          );
         }
       }
 
@@ -3501,6 +3678,42 @@
 
       function hideOverlay() {
         if (overlayModal) overlayModal.classList.add('hidden');
+        // The finale is a separate card but the same kind of screen: whatever starts a
+        // stage (play again, stage select, jump) must clear it too.
+        if (finaleModal) {
+          finaleModal.classList.add('hidden');
+          finaleModal.classList.remove('flex');
+        }
+      }
+
+      // --- 11c. Grand Finale: the stage 1,000 clear screen ---
+      function showGrandFinale(bonus) {
+        hideOverlay();
+        gameState = GAME_STATE.FINALE;
+        finaleShowTime = 0;
+        finaleBurstTimer = 0;
+        if (finaleScoreEl) finaleScoreEl.textContent = score.toLocaleString();
+        if (finaleBonusEl) finaleBonusEl.textContent = `+${Math.max(0, Math.round(bonus || 0)).toLocaleString()} PT`;
+        if (finalePointsEl) finalePointsEl.textContent = `${playerPoints.toLocaleString()} PT`;
+        if (finaleModal) {
+          finaleModal.classList.remove('hidden');
+          finaleModal.classList.add('flex');
+        }
+        bgm.stop();
+        sfx.grandFinale();
+        for (let i = 0; i < 3; i++) {
+          spawnParticles(W * (0.25 + i * 0.25), H * (0.26 + (i % 2) * 0.1), ['#22d3ee', '#f472b6', '#fbbf24'][i], 20);
+          spawnShockwave(W * (0.25 + i * 0.25), H * (0.26 + (i % 2) * 0.1), ['#22d3ee', '#f472b6', '#fbbf24'][i], 46);
+        }
+        refreshMeteorButton();
+      }
+
+      function hideGrandFinale() {
+        if (finaleModal) {
+          finaleModal.classList.add('hidden');
+          finaleModal.classList.remove('flex');
+        }
+        if (gameState === GAME_STATE.FINALE) gameState = GAME_STATE.MENU;
       }
 
       function renderSectorTabs() {
@@ -3699,6 +3912,10 @@
             }
             return true;
           }
+          if (isShown(finaleModal)) {
+            // The finale card owns the screen; PLAY AGAIN / STAGE SELECT are on it.
+            return true;
+          }
           if (gameState === GAME_STATE.PLAYING) {
             togglePause();
             return true;
@@ -3852,6 +4069,26 @@
         });
       }
 
+      if (finalePlayAgainBtn) {
+        finalePlayAgainBtn.addEventListener('click', () => {
+          sfx.uiClick();
+          hideGrandFinale();
+          if (currentStage % 3 !== 0) {
+            startStage(1, true);
+            return;
+          }
+          window.AdBridge.showStageTransitionAd(1, () => {
+            startStage(1, true);
+          });
+        });
+      }
+      if (finaleStageSelectBtn) {
+        finaleStageSelectBtn.addEventListener('click', () => {
+          sfx.uiClick();
+          openStageModal();
+        });
+      }
+
       const stageSelectBtn = document.getElementById('stageSelectBtn');
       if (stageSelectBtn) {
         stageSelectBtn.addEventListener('click', () => {
@@ -3941,7 +4178,7 @@
           }
           bgm.tick();
           update(dt);
-          const live = gameState === GAME_STATE.PLAYING;
+          const live = gameState === GAME_STATE.PLAYING || gameState === GAME_STATE.FINALE;
           if (!live && !sceneDirty && timestamp - lastRenderTimestamp < IDLE_REDRAW_MS) return;
           render();
           lastRenderTimestamp = timestamp;

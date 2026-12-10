@@ -6,7 +6,7 @@
 | 항목 | 값 |
 | --- | --- |
 | applicationId | `com.seokrae.neonbreaker1000` |
-| versionName / versionCode | 1.0.4 / 5 |
+| versionName / versionCode | 1.0.5 / 6 |
 | compileSdk / targetSdk / minSdk | 36 / 36 / 24 (Android 7.0+) |
 | AGP / Gradle / Kotlin / JDK | 8.7.3 / 8.9 / 2.0.21 / 17 |
 | 광고 SDK | `com.google.android.gms:play-services-ads:23.6.0` |
@@ -133,17 +133,17 @@ WebView용 스타일 몇 줄. 게임 로직은 손대지 않습니다.
 
 | 산출물 | 크기 | SHA-256 |
 | --- | --- | --- |
-| `app-debug.apk` (서명됨, 폰에 바로 설치) — `1.0.4 / vc5` | 7,231,751 B (6.9 MB) | `3bc9a7a77d76cd30abe3373ca7169d82c4f4bb8a0b489d09781606f247c5629a` |
-| `app-release.aab` (서명됨, R8 적용) — `1.0.4 / vc5` | 4,350,697 B (4.1 MB) | `5fe74c58505f3c4c18fadd629e18386ba717f6769b11ea68abd614710ac2446b` |
+| `app-debug.apk` (서명됨, 폰에 바로 설치) — `1.0.5 / vc6` | 7,189,930 B (6.9 MB) | `3513f370b2b528a73b9d959ed3d5481ed690c2a26dbdd587cd31c7acfa32a487` |
+| `app-release.aab` (서명됨, R8 적용) — `1.0.5 / vc6` | 4,353,478 B (4.2 MB) | `d00c320a10e340506d29279e9d2856f7e8d91aba4c0c7608e5800e8774e5d449` |
 
 확인한 항목:
 
-- `aapt dump badging`: package `com.seokrae.neonbreaker1000`, versionCode 5 / versionName 1.0.4, minSdk 24,
+- `aapt dump badging`: package `com.seokrae.neonbreaker1000`, versionCode 6 / versionName 1.0.5, minSdk 24,
   targetSdk 36(Android 16), launcher activity `MainActivity`, label `NEON BREAKER 1000`
 - APK 안에 `assets/index.html`, `js/tailwind.min.js`, `css/fonts.css`, 폰트 4종이 모두 포함됨
 - `apksigner verify`: debug 인증서로 서명됨
 - AAB: 업로드 키스토어로 서명됨, `jarsigner -verify` → `jar verified.` (인증서 만료 2054-04-16)
-- APK·AAB 모두 같은 `assets/index.html`(157,706 B, sha256 `d9e7aa72…`)을 담고 있고 `shadowBlur` 0건
+- APK·AAB 모두 같은 `assets/index.html`(168,849 B, sha256 `1fa4875f…`)을 담고 있고 `shadowBlur` 0건
 - R8(코드·리소스 축소) release 빌드 통과
 
 ## 7. 발열 최적화 (1.0.3)
@@ -158,7 +158,28 @@ WebView용 스타일 몇 줄. 게임 로직은 손대지 않습니다.
 - **풀 상한** — `particles` 80개, `shockwaves` 12개. 27구 공이 도트 벽을 한 번에 깨도 부하가 폭증하지 않습니다.
 - **해상도 배율** — `dpr` 상한을 2 → 1.5 로 낮춰 3x 기기에서 픽셀 연산량을 약 34% 줄였습니다.
 
-## 8. 스테이지 모양 다양화 (1.0.4)
+## 8. 난이도 곡선과 그랜드 피날레 (1.0.5)
+
+"1단계부터 너무 어렵다"는 테스터 피드백에 맞춰 난이도를 다시 그었습니다.
+
+- **`DIFFICULTY_CURVE`** — `[스테이지, 공 속도, 가속도/초, 최대 배속, 패들 폭, 아이템 드랍률]` 앵커 18개를
+  스테이지 단위로 선형 보간합니다. 섹터는 이제 스테이지 선택 화면의 구간 이름만 담당합니다.
+- **1~10단계(무난한 입문)** — 공 250 → 270px/s(1.0.4는 325), 패들 29%(24.5%), 드랍 35%(29%),
+  첫 기하 벽 5줄·도트 벽 10줄(14줄). 첫 5스테이지는 고양이·강아지 실루엣과 도트라 벽 자체가 얇습니다.
+- **11~949단계(점진 상승)** — 한 스테이지당 공 속도 최대 1.5px/s, 패들 최대 0.05%p씩만 움직입니다.
+  500스테이지 500px/s·패들 20.7%, 900스테이지 726px/s·16%.
+- **950~1,000단계(엔드게임)** — 949→950에서 공 800→850px/s로 꺾이고, 1,000스테이지 1,080px/s(최대 배속 2.2배),
+  패들 11.5%, 가속 24/s. 벽돌 기본 HP도 950부터 +2(9 → 최대 16), 기하 16줄·도트 24줄.
+- **그랜드 피날레** — 1,000스테이지를 깨면 일반 클리어 카드 대신 `#finaleModal`이 뜹니다.
+  `🏆 GRAND FINALE · ALL 1,000 STAGES CLEARED!` + 최종 점수 + 그랜드 보너스(+250,000 PT 포함) + 총 PT,
+  캔버스 네온 폭죽(파티클 20개/0.25초, 기존 상한 80개 안에서), Web Audio 팡파르(`sfx.grandFinale()`),
+  `PLAY AGAIN (STAGE 1)` / `STAGE SELECT` 버튼. 1,001스테이지로 넘어가는 경로는 없습니다
+  (`resolveStageClear()`가 1,000 이상이면 `nextStage: null`).
+- **검증** — `tools/verify_difficulty_105.py`가 `getStageDifficulty(1/10/11/500/949/950/1000)` 수치와
+  1~1,000 전 구간 단조 증가(점프 없음)를 확인하고, 가짜 DOM에서 `showGrandFinale()`를 실제로 실행해
+  상태 전환·카드 표시·보너스 문구·폭죽 상한(80/12)·`PLAY AGAIN` 복귀까지 확인합니다.
+
+## 9. 스테이지 모양 다양화 (1.0.4)
 
 퀘스트 벽돌이 직사각형 위주로 단조롭다는 요청에 맞춰 1~1,000 스테이지를 다시 짰습니다.
 
@@ -170,7 +191,7 @@ WebView용 스타일 몇 줄. 게임 로직은 손대지 않습니다.
 - **후반 난이도** — 900스테이지 기준 공 속도 994px/s(1스테이지 325), 패들 12%(24%), 평균 벽돌 HP 8.3(1.7), 최대 HP 16. `getStageDifficulty`에 751~1000 구간 추가 가속(`lateT`)을 넣었습니다.
 - **검증** — `tools/verify_stage_shapes.py`가 1~1,000 전 구간을 320×520 / 390×660 / 412×780 세 화면 크기에서 돌려 깰 수 있는 벽돌 1개 이상, 겹침 0, 화면 이탈 0, 패들 위 여백 78px 이상, 벽돌 최소 8px을 확인합니다. 미리보기는 `tools/render_stage_preview.py`.
 
-## 9. 알려진 제약
+## 10. 알려진 제약
 
 - 전면광고는 **캐시된 광고가 없으면 건너뜁니다.** 네트워크가 없거나 광고 재고가 없어도 게임은 항상 이어집니다.
 - 배너는 화면 하단 고정이며 게임 화면과 겹치지 않습니다(세로 모드 기준 약 50~60dp 차지).

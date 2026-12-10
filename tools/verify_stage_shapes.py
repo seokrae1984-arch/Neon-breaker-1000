@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verification for the 1.0.4 stage-shape overhaul.
+"""Verification for the 1.0.5 stage-shape + difficulty layout.
 
 Runs the real stage generators from the Android asset inside Duktape for all
 1,000 stages and checks the properties the redesign promises:
@@ -201,13 +201,15 @@ def main() -> int:
                 return s["rows"]
         return None
 
+    # 1.0.5 eased the opening: 4-5 rows at stages 1-10, a dot wall of 10, and the full
+    # 15-16 / 22-24 rows only at the end. The first geometry stage is 8 (stages %5==3).
     checks = [
-        ("geometry stage 8 (first geometry)", rows_at(geo, 8), 6, 6),
-        ("geometry stage 38", rows_at(geo, 38), 8, 8),
-        ("geometry stage 898", rows_at(geo, 898), 16, 16),
-        ("shape stage 1", rows_at(shapes, 1), 9, 9),
-        ("shape stage 899", rows_at(shapes, 899), 14, 16),
-        ("dot stage 5", rows_at(dots, 5), 14, 14),
+        ("geometry stage 8 (first geometry)", rows_at(geo, 8), 5, 5),
+        ("geometry stage 38", rows_at(geo, 38), 6, 6),
+        ("geometry stage 898", rows_at(geo, 898), 15, 15),
+        ("shape stage 1", rows_at(shapes, 1), 8, 9),
+        ("shape stage 899", rows_at(shapes, 899), 15, 16),
+        ("dot stage 5", rows_at(dots, 5), 10, 10),
         ("dot stage 900", rows_at(dots, 900), 22, 24),
     ]
     for label, actual, low, high in checks:
