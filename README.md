@@ -6,7 +6,7 @@
 | 항목 | 값 |
 | --- | --- |
 | applicationId | `com.seokrae.neonbreaker1000` |
-| versionName / versionCode | 1.0.5 / 6 |
+| versionName / versionCode | 1.0.6 / 7 |
 | compileSdk / targetSdk / minSdk | 36 / 36 / 24 (Android 7.0+) |
 | AGP / Gradle / Kotlin / JDK | 8.7.3 / 8.9 / 2.0.21 / 17 |
 | 광고 SDK | `com.google.android.gms:play-services-ads:23.6.0` |
