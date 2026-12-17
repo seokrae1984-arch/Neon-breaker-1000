@@ -241,9 +241,246 @@
     #hudLives.is-empty .lives-count {
       color: #94a3b8;
     }
+    /* ---------- intro splash: BRICK 1000 · ChaeYul Studio signature (3.2s) ----------
+       0.00-0.45s  neon bricks snap into a wall while the ball streaks in from below
+       0.45s       BOOM - ball and bricks burst into light, rings and shards
+       0.53-1.25s  BRICK 1000 3D popup
+       1.30-2.55s  ChaeYul Studio rises, golden sparkle sweep across the letters
+       2.90-3.20s  fade out to the game (tap / click / key skips at any moment)
+       Pure CSS keyframes: no canvas, no requestAnimationFrame while the splash is up. */
+    .intro {
+      position: fixed; inset: 0; z-index: 200;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; cursor: pointer;
+      background:
+        radial-gradient(90% 62% at 50% 42%, rgba(34, 211, 238, .20), rgba(88, 28, 135, .34) 42%, rgba(3, 5, 12, .985) 76%),
+        linear-gradient(180deg, #0a1026 0%, #04060e 78%);
+      opacity: 1; transition: opacity .30s ease;
+    }
+    .intro.out { opacity: 0; pointer-events: none; }
+    .intro.done { display: none; }
+    /* faint cyber grid, matching the playfield */
+    .intro::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(56, 189, 248, .07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, .07) 1px, transparent 1px);
+      background-size: 32px 32px;
+      -webkit-mask-image: radial-gradient(circle at 50% 44%, #000 0%, rgba(0, 0, 0, .55) 42%, transparent 78%);
+      mask-image: radial-gradient(circle at 50% 44%, #000 0%, rgba(0, 0, 0, .55) 42%, transparent 78%);
+      animation: introGrid 1.2s ease-out both;
+    }
+    @keyframes introGrid { 0% { opacity: 0; } 100% { opacity: 1; } }
+    /* ambient glow bloom */
+    .intro-glow {
+      position: absolute; left: 50%; top: 44%; width: 130%; aspect-ratio: 1;
+      transform: translate(-50%, -50%); pointer-events: none; border-radius: 50%;
+      background: radial-gradient(circle, rgba(34, 211, 238, .40) 0%, rgba(124, 58, 237, .28) 36%, rgba(232, 121, 249, .12) 55%, transparent 68%);
+      filter: blur(30px); opacity: 0;
+    }
+    .intro.run .intro-glow { animation: introGlow 1.3s ease-out both; }
+    @keyframes introGlow {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.35); }
+      38% { opacity: .5; transform: translate(-50%, -50%) scale(.85); }
+      56% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+      100% { opacity: .82; transform: translate(-50%, -50%) scale(1); }
+    }
+    /* BOOM flash (0.45-1.13s) */
+    .intro-flash {
+      position: absolute; left: 50%; top: 43%; width: 88vmin; height: 88vmin; border-radius: 50%;
+      transform: translate(-50%, -50%) scale(.1); opacity: 0; pointer-events: none;
+      background: radial-gradient(circle, rgba(255, 255, 255, .98) 0%, rgba(165, 243, 252, .78) 14%, rgba(56, 189, 248, .42) 30%, rgba(232, 121, 249, .16) 48%, transparent 64%);
+    }
+    .intro.run .intro-flash { animation: introBurst .68s cubic-bezier(.16, .8, .3, 1) .45s both; }
+    @keyframes introBurst {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.1); }
+      14% { opacity: 1; transform: translate(-50%, -50%) scale(.5); }
+      48% { opacity: .7; transform: translate(-50%, -50%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.55); }
+    }
+    /* light rays */
+    .intro-rays {
+      position: absolute; left: 50%; top: 43%; width: 96vmin; height: 96vmin; pointer-events: none;
+      transform: translate(-50%, -50%) scale(.1) rotate(0deg); opacity: 0;
+      background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .85) 0deg 4deg, transparent 4deg 18deg);
+      -webkit-mask-image: radial-gradient(circle, transparent 8%, #000 24%, rgba(0, 0, 0, .5) 46%, transparent 68%);
+      mask-image: radial-gradient(circle, transparent 8%, #000 24%, rgba(0, 0, 0, .5) 46%, transparent 68%);
+    }
+    .intro.run .intro-rays { animation: introRays .58s cubic-bezier(.16, .8, .3, 1) .45s both; }
+    @keyframes introRays {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.12) rotate(0deg); }
+      22% { opacity: .85; transform: translate(-50%, -50%) scale(.72) rotate(8deg); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.22) rotate(22deg); }
+    }
+    /* shock rings */
+    .intro-ring {
+      position: absolute; left: 50%; top: 43%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, .95); box-shadow: 0 0 16px rgba(103, 232, 249, .9), inset 0 0 10px rgba(103, 232, 249, .7);
+      pointer-events: none; opacity: 0; transform: scale(.2);
+    }
+    .intro-ring.r2 { border-color: rgba(232, 121, 249, .9); box-shadow: 0 0 16px rgba(232, 121, 249, .85); }
+    .intro.run .intro-ring.r1 { animation: introRing .56s cubic-bezier(.16, .8, .3, 1) .45s both; }
+    .intro.run .intro-ring.r2 { animation: introRing .62s cubic-bezier(.16, .8, .3, 1) .53s both; }
+    @keyframes introRing {
+      0% { opacity: 0; transform: scale(.25); }
+      12% { opacity: 1; }
+      100% { opacity: 0; transform: scale(13); }
+    }
+    /* impact arena: bricks + ball + shards, all in px offsets from the hit point */
+    .intro-arena { position: absolute; left: 50%; top: 43%; width: 0; height: 0; pointer-events: none; }
+    .ibk {
+      position: absolute; left: 0; top: 0; width: 54px; height: 19px; margin: -9.5px 0 0 -27px; border-radius: 5px;
+      background:
+        linear-gradient(160deg, rgba(255, 255, 255, .72) 0%, rgba(255, 255, 255, .10) 42%, rgba(0, 0, 0, .14) 100%),
+        linear-gradient(180deg, var(--b1, #a5f3fc), var(--b2, #06b6d4));
+      box-shadow: 0 0 12px var(--glow, rgba(34, 211, 238, .75)), inset 0 2px 0 rgba(255, 255, 255, .6), inset 0 -2px 0 rgba(0, 0, 0, .3);
+      opacity: 0;
+    }
+    .ibk.g0 { --b1: #a5f3fc; --b2: #06b6d4; --glow: rgba(34, 211, 238, .75); }
+    .ibk.g1 { --b1: #f5d0fe; --b2: #c026d3; --glow: rgba(232, 121, 249, .75); }
+    .ibk.g2 { --b1: #fef3c7; --b2: #f59e0b; --glow: rgba(251, 191, 36, .75); }
+    .ibk.g3 { --b1: #ddd6fe; --b2: #7c3aed; --glow: rgba(167, 139, 250, .75); }
+    .ibk.g4 { --b1: #a7f3d0; --b2: #10b981; --glow: rgba(52, 211, 153, .70); }
+    .ibk.g5 { --b1: #fecdd3; --b2: #f43f5e; --glow: rgba(251, 113, 133, .75); }
+    .intro.run .ibk { animation: ibkIn .95s both; }
+    @keyframes ibkIn {
+      0% { opacity: 0; transform: translate(calc(var(--tx) + var(--bx)), calc(var(--ty) + var(--by))) rotate(var(--br)) scale(1.25); animation-timing-function: cubic-bezier(.2, .75, .25, 1); }
+      12% { opacity: 1; }
+      38% { opacity: 1; transform: translate(var(--tx), var(--ty)) rotate(0deg) scale(1); animation-timing-function: linear; }
+      47% { transform: translate(var(--tx), var(--ty)) rotate(0deg) scale(1.1); animation-timing-function: linear; }
+      52% { transform: translate(var(--tx), var(--ty)) rotate(0deg) scale(.9); animation-timing-function: linear; }
+      57% { opacity: 1; transform: translate(var(--tx), var(--ty)) rotate(0deg) scale(.86); animation-timing-function: cubic-bezier(.16, .7, .3, 1); }
+      100% { opacity: 0; transform: translate(calc(var(--tx) + var(--obx)), calc(var(--ty) + var(--oby))) rotate(var(--obr)) scale(.22); }
+    }
+    .intro-ball {
+      position: absolute; left: 0; top: 0; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%;
+      background: radial-gradient(circle at 38% 34%, #ffffff 0%, #e0fbff 30%, #67e8f9 62%, #0891b2 100%);
+      box-shadow: 0 0 10px #fff, 0 0 22px rgba(34, 211, 238, .95), 0 0 46px rgba(34, 211, 238, .6);
+      opacity: 0;
+    }
+    .intro-ball::before {
+      content: ""; position: absolute; left: 50%; top: 100%; width: 8px; height: 108px;
+      transform: translateX(-50%) rotate(-18deg); transform-origin: top center; border-radius: 6px;
+      background: linear-gradient(180deg, rgba(103, 232, 249, .9) 0%, rgba(103, 232, 249, .35) 45%, rgba(103, 232, 249, 0) 100%);
+      filter: blur(1.5px);
+    }
+    .intro.run .intro-ball { animation: introBall .95s linear both; }
+    @keyframes introBall {
+      0% { opacity: 0; transform: translate(92px, 250px) scale(1.5); }
+      6% { opacity: 1; }
+      42% { opacity: 1; transform: translate(8px, 20px) scale(1.12); }
+      47% { opacity: 1; transform: translate(0px, 0px) scale(1.5); }
+      52% { opacity: 1; transform: translate(-16px, -20px) scale(.92); }
+      63% { opacity: 0; transform: translate(-40px, -52px) scale(.35); }
+      100% { opacity: 0; transform: translate(-40px, -52px) scale(.35); }
+    }
+    .ish { position: absolute; left: 0; top: 0; border-radius: 2px; opacity: 0; }
+    .intro.run .ish { animation: ishFly .62s cubic-bezier(.16, .7, .3, 1) both; }
+    @keyframes ishFly {
+      0% { opacity: 0; transform: translate(0, 0) rotate(0deg) scale(1); }
+      10% { opacity: 1; }
+      100% { opacity: 0; transform: translate(var(--sx), var(--sy)) rotate(var(--sr)) scale(.28); }
+    }
+    .intro-stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .intro-logo {
+      position: relative; display: flex; align-items: baseline; gap: 8px;
+      font-family: 'Orbitron', sans-serif; font-weight: 800;
+      font-size: clamp(34px, 11.4vw, 46px); line-height: 1; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap;
+      opacity: 0; transform-style: preserve-3d;
+    }
+    .intro.run .intro-logo { animation: introLogoIn .72s cubic-bezier(.16, 1.5, .3, 1) .53s both; }
+    @keyframes introLogoIn {
+      0% { opacity: 0; transform: perspective(600px) translateZ(-170px) rotateX(58deg) scale(.42); letter-spacing: 8px; filter: blur(7px) brightness(2.2); }
+      55% { opacity: 1; transform: perspective(600px) translateZ(-18px) rotateX(16deg) scale(.86); letter-spacing: 2px; filter: blur(0) brightness(1.5); }
+      72% { transform: perspective(600px) translateZ(26px) rotateX(-7deg) scale(1.09); letter-spacing: 1px; }
+      100% { opacity: 1; transform: perspective(600px) translateZ(0) rotateX(0) scale(1); letter-spacing: 1px; filter: blur(0) brightness(1); }
+    }
+    .intro-logo .ia {
+      background: linear-gradient(180deg, #ffffff 0%, #a5f3fc 48%, #22d3ee 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      filter: drop-shadow(0 0 15px rgba(34, 211, 238, .85));
+    }
+    .intro-logo .ib {
+      background: linear-gradient(180deg, #fff7c2 0%, #fcd34d 45%, #f59e0b 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      filter: drop-shadow(0 0 15px rgba(251, 191, 36, .8));
+    }
+    .intro-sub {
+      position: relative; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 2.8px;
+      color: #c7d2fe; white-space: nowrap; opacity: 0;
+    }
+    .intro.run .intro-sub { animation: introSubIn .5s cubic-bezier(.2, .85, .3, 1) 1.30s both, introSubGlow .55s ease 2.0s both; }
+    @keyframes introSubIn { 0% { opacity: 0; letter-spacing: 5px; transform: translateY(5px); } 100% { opacity: .92; letter-spacing: 2.8px; transform: none; } }
+    @keyframes introSubGlow { 0% { text-shadow: none; color: #c7d2fe; } 45% { text-shadow: 0 0 10px rgba(255, 240, 170, .95), 0 0 3px #fff; color: #fff; } 100% { text-shadow: 0 0 6px rgba(160, 205, 255, .6); color: #e3e9ff; } }
+    /* sparkle sweep: a bright band of light glides across the ChaeYul Studio letters (1.55-2.50s) */
+    .intro-sub::after {
+      content: 'ChaeYul Studio'; position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none;
+      background: linear-gradient(100deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0) 38%, #ffffff 46%, #fff7c2 52%, rgba(255, 255, 255, 0) 63%, rgba(255, 255, 255, 0) 100%);
+      background-size: 320% 100%; background-position: 0% 0;
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      filter: brightness(1.25) drop-shadow(0 0 5px rgba(255, 240, 170, .95)) drop-shadow(0 0 11px rgba(255, 215, 110, .85)) drop-shadow(0 0 18px rgba(120, 205, 255, .8));
+      opacity: 0;
+    }
+    .intro.run .intro-sub::after { animation: introSubSweep .95s cubic-bezier(.3, .1, .3, 1) 1.55s both; }
+    @keyframes introSubSweep {
+      0% { opacity: 0; background-position: 0% 0; }
+      10% { opacity: 1; }
+      62% { background-position: 100% 0; opacity: 1; }
+      78% { opacity: .95; }
+      100% { opacity: 0; background-position: 100% 0; }
+    }
+    .intro-sparks { position: absolute; left: 50%; bottom: -6px; width: 170px; height: 18px; margin-left: -85px; pointer-events: none; }
+    .intro-sparks i {
+      position: absolute; font-style: normal; font-size: 12px; line-height: 1; opacity: 0; color: #fff6c8;
+      text-shadow: 0 0 6px #ffe98a, 0 0 12px rgba(255, 220, 120, .9), 0 0 20px rgba(140, 215, 255, .9);
+    }
+    .intro.run .intro-sparks i { animation: introSpark .62s ease-in-out both; }
+    .intro-sparks i:nth-child(1) { left: 2px; top: -4px; font-size: 12px; }
+    .intro-sparks i:nth-child(2) { right: 0; top: -5px; font-size: 15px; }
+    .intro-sparks i:nth-child(3) { left: 42px; bottom: -9px; font-size: 10px; }
+    .intro-sparks i:nth-child(4) { right: 46px; bottom: -8px; font-size: 9px; }
+    .intro.run .intro-sparks i:nth-child(1) { animation-delay: 1.62s; }
+    .intro.run .intro-sparks i:nth-child(2) { animation-delay: 1.86s; }
+    .intro.run .intro-sparks i:nth-child(3) { animation-delay: 2.10s; }
+    .intro.run .intro-sparks i:nth-child(4) { animation-delay: 2.30s; }
+    @keyframes introSpark {
+      0% { opacity: 0; transform: scale(.2) rotate(0deg); }
+      40% { opacity: 1; transform: scale(1.35) rotate(45deg); }
+      70% { opacity: .9; transform: scale(.85) rotate(90deg); }
+      100% { opacity: 0; transform: scale(.4) rotate(140deg); }
+    }
+    .intro.reduced .intro-glow, .intro.reduced .intro-flash, .intro.reduced .intro-rays,
+    .intro.reduced .intro-ring, .intro.reduced .intro-arena { display: none; }
+    .intro.reduced .intro-logo, .intro.reduced .intro-sub { opacity: 1; animation: none !important; }
+    .intro.reduced .intro-sub::after { display: none; }
   </style>
 </head>
 <body>
+  <!-- BRICK 1000 · ChaeYul Studio intro splash (3.2s, tap / key skips it) -->
+  <div class="intro" id="intro" aria-hidden="true">
+    <div class="intro-glow"></div>
+    <div class="intro-flash"></div>
+    <div class="intro-rays"></div>
+    <div class="intro-ring r1"></div>
+    <div class="intro-ring r2"></div>
+    <div class="intro-arena" id="introArena">
+      <!-- neon brick wall (px offsets from the hit point) + the ball that smashes it -->
+      <i class="ibk g0" style="--tx:-29px;--ty:-30px;--bx:-170px;--by:-110px;--br:-50deg;--obx:-210px;--oby:-130px;--obr:-170deg"></i>
+      <i class="ibk g2" style="--tx:29px;--ty:-30px;--bx:170px;--by:-110px;--br:48deg;--obx:210px;--oby:-120px;--obr:160deg"></i>
+      <i class="ibk g3" style="--tx:-58px;--ty:-10px;--bx:-200px;--by:-20px;--br:-70deg;--obx:-260px;--oby:-60px;--obr:-140deg"></i>
+      <i class="ibk g1" style="--tx:0px;--ty:-10px;--bx:0px;--by:-150px;--br:30deg;--obx:0px;--oby:-170px;--obr:200deg"></i>
+      <i class="ibk g0" style="--tx:58px;--ty:-10px;--bx:200px;--by:-20px;--br:70deg;--obx:260px;--oby:-60px;--obr:140deg"></i>
+      <i class="ibk g4" style="--tx:-29px;--ty:10px;--bx:-150px;--by:120px;--br:40deg;--obx:-180px;--oby:140px;--obr:120deg"></i>
+      <i class="ibk g5" style="--tx:29px;--ty:10px;--bx:150px;--by:120px;--br:-45deg;--obx:180px;--oby:140px;--obr:-120deg"></i>
+      <div class="intro-ball"></div>
+      <div class="intro-shards" id="introShards"></div>
+    </div>
+    <div class="intro-stage">
+      <div class="intro-logo" id="introLogo"><span class="ia">BRICK</span><span class="ib">1000</span></div>
+      <div class="intro-sub" id="introSub">ChaeYul Studio</div>
+      <div class="intro-sparks" aria-hidden="true"><i>✦</i><i>✦</i><i>✦</i><i>✦</i></div>
+    </div>
+  </div>
   <div id="appShell">
     <!-- Top HUD Header -->
     <header id="hudBar" class="px-1.5 py-1.5 bg-slate-950/90 border-b border-cyan-500/25 flex items-center gap-1 z-10 shrink-0 shadow-lg shadow-cyan-950/20">
@@ -3600,6 +3837,10 @@
        */
       window.onAndroidBackPressed = function onAndroidBackPressed() {
         try {
+          if (introIsActive()) {
+            finishIntro(true);
+            return true;
+          }
           if (isShown(exitConfirmModal)) {
             closeExitConfirm();
             return true;
@@ -3717,6 +3958,7 @@
       }
 
       window.addEventListener('keydown', (e) => {
+        if (introIsActive()) return;
         if (document.activeElement === jumpStageInput) {
           if (e.key === 'Enter') {
             e.preventDefault();
@@ -3856,6 +4098,129 @@
         });
       }
 
+      // --- 12b. Intro splash: BRICK 1000 · ChaeYul Studio signature (3.2s) ---
+      // Pure CSS keyframes -- the splash itself never calls requestAnimationFrame.
+      // The game loop is only started once the splash begins to fade (3.2s after a
+      // fresh load); after that the loop behaves exactly as it did before.
+      const INTRO_HOLD_MS = 2900;   // fade starts (CSS: .intro transition .30s)
+      const INTRO_OUT_MS = 300;     // splash removed -> 3.2s total
+      const introEl = document.getElementById('intro');
+      const introShardsEl = document.getElementById('introShards');
+      const INTRO = { timer: null, active: false, bound: false, start: 0, end: 0 };
+      let mainLoopStarted = false;
+      let introReduceMotion = false;
+      try { introReduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (err) {}
+
+      function introRng(seed) {
+        let a = seed | 0;
+        return function () {
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function buildIntroShards() {
+        if (!introShardsEl) return;
+        introShardsEl.innerHTML = '';
+        const rnd = introRng(0x1A7B0C);
+        const palette = ['#67e8f9', '#f0abfc', '#fbbf24', '#c4b5fd', '#34d399', '#fb7185', '#e0f2fe'];
+        const n = 22;
+        for (let i = 0; i < n; i++) {
+          const ang = (i / n) * Math.PI * 2 + (rnd() - 0.5) * 0.55;
+          const dist = 72 + rnd() * 120;
+          const h = 6 + Math.round(rnd() * 8);
+          const w = h + 3 + Math.round(rnd() * 8);
+          const color = palette[i % palette.length];
+          const s = document.createElement('i');
+          s.className = 'ish';
+          s.style.setProperty('--sx', Math.round(Math.cos(ang) * dist) + 'px');
+          s.style.setProperty('--sy', Math.round(Math.sin(ang) * dist * 0.82 + 30) + 'px');
+          s.style.setProperty('--sr', Math.round((rnd() - 0.5) * 460) + 'deg');
+          s.style.width = w + 'px';
+          s.style.height = h + 'px';
+          s.style.margin = (-h / 2) + 'px 0 0 ' + (-w / 2) + 'px';
+          s.style.background = color;
+          s.style.boxShadow = '0 0 10px ' + color;
+          s.style.animationDelay = (462 + Math.round(rnd() * 42)) + 'ms';
+          introShardsEl.appendChild(s);
+        }
+      }
+
+      function introIsActive() {
+        return !!(introEl && INTRO.active);
+      }
+
+      function startMainLoop() {
+        if (mainLoopStarted) return;
+        mainLoopStarted = true;
+        requestAnimationFrame(gameLoop);
+      }
+
+      function finishIntro(fast) {
+        if (!introEl || !INTRO.active) return;
+        INTRO.active = false;
+        if (INTRO.timer != null && typeof clearTimeout === 'function') clearTimeout(INTRO.timer);
+        introEl.classList.add('out');
+        if (fast) introEl.style.transitionDuration = '0.12s';
+        const wait = fast ? 140 : INTRO_OUT_MS;
+        /* the menu renders underneath while the splash fades out */
+        startMainLoop();
+        setTimeout(() => {
+          if (!introEl) return;
+          introEl.classList.add('done');
+          introEl.classList.remove('run');
+          introEl.style.transitionDuration = '';
+          INTRO.end = performance.now();
+        }, wait);
+      }
+
+      function playIntro() {
+        if (!introEl) { startMainLoop(); return; }
+        if (INTRO.timer != null && typeof clearTimeout === 'function') clearTimeout(INTRO.timer);
+        introEl.classList.remove('out', 'done', 'run', 'reduced');
+        introEl.style.transitionDuration = '';
+        try { buildIntroShards(); } catch (err) {}
+        void introEl.offsetWidth;   /* restart every CSS keyframe from 0 */
+        INTRO.active = true;
+        INTRO.start = performance.now();
+        INTRO.end = 0;
+        if (introReduceMotion) introEl.classList.add('reduced');
+        else introEl.classList.add('run');
+        INTRO.timer = setTimeout(() => finishIntro(false), INTRO_HOLD_MS);
+        if (!INTRO.bound) {
+          INTRO.bound = true;
+          introEl.addEventListener('pointerdown', (ev) => {
+            if (ev.cancelable) ev.preventDefault();
+            finishIntro(true);
+          });
+          /* capture phase: a key press that skips the splash must not also reach the game */
+          window.addEventListener('keydown', (ev) => {
+            if (!introIsActive()) return;
+            if (ev.cancelable) ev.preventDefault();
+            ev.stopPropagation();
+            finishIntro(true);
+          }, true);
+          /* a back-forward-cache restore is a fresh launch: play it again */
+          window.addEventListener('pageshow', (ev) => {
+            if (ev && ev.persisted) {
+              INTRO.active = false;
+              playIntro();
+            }
+          });
+        }
+      }
+
+      /* test hooks (Playwright timeline capture) */
+      window.__brickIntro = {
+        durationMs: function () { return INTRO_HOLD_MS + INTRO_OUT_MS; },
+        active: function () { return introIsActive(); },
+        mark: function () { return { start: INTRO.start, end: INTRO.end }; },
+        skip: function () { finishIntro(true); },
+        hold: function () { clearTimeout(INTRO.timer); }
+      };
+
       // --- 13. Main Loop & Safe Initialization ---
       // Heat budget: the canvas is capped at ~60fps (a 120Hz panel used to request two
       // full redraws per frame), and while the scene is frozen (menu, pause, stage
@@ -3926,7 +4291,8 @@
           resetPaddleAndBall();
           updateHUD();
         }
-        requestAnimationFrame(gameLoop);
+        /* 3.2s ChaeYul Studio splash; the game loop starts as it fades out */
+        playIntro();
       }
 
       window.addEventListener('resize', resizeCanvas);
