@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture the BRICK 1000 · ChaeYul Studio intro timeline (3.2s) and verify it.
+"""Capture the NEON BREAKER 1000 · ChaeYul Studio intro timeline (3.2s) and verify it.
 
 Checks
   * fresh load: the splash dismisses itself at ~3.2s (INTRO_HOLD_MS 2900 + 300 fade)
@@ -19,7 +19,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = "/workspace/work/neon_breaker_android"
 URL = f"file://{ROOT}/app/src/main/assets/index.html"
-OUT = "/workspace/deliverables/brick_1000_intro_shots"
+OUT = "/workspace/deliverables/neon_breaker_1000_108_shots"
 os.makedirs(OUT, exist_ok=True)
 
 RAF_COUNTER = """
