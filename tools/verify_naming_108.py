@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Verify the NEON BREAKER 1000 name restore (1.0.8) in the Android asset build.
+"""Verify the NEON BRICK BREAKER 1000 name restore (1.0.8) in the Android asset build.
 
 Checks
-  * document.title, main-menu title and the intro logo all read "NEON BREAKER 1000"
+  * document.title, main-menu title and the intro logo all read "NEON BRICK BREAKER 1000"
   * no "BRICK 1000" text is left in any user-visible string of index.html
   * the intro logo (two stacked lines) fits 390x844 and 360x640 without clipping
   * the 3.2s intro still plays and the menu appears after it
@@ -35,10 +35,10 @@ def main():
     src = open(ASSET, encoding="utf-8").read()
     left = [ln for ln in src.splitlines() if "BRICK 1000" in ln]
     check("no 'BRICK 1000' left in index.html", not left, left[:3])
-    check("<title> is NEON BREAKER 1000", "<title>NEON BREAKER 1000</title>" in src)
-    check("champion line is NEON BREAKER CHAMPION", "NEON BREAKER CHAMPION" in src)
+    check("<title> is NEON BRICK BREAKER 1000", "<title>NEON BRICK BREAKER 1000</title>" in src)
+    check("champion line is NEON BRICK BREAKER 1000 CHAMPION", "NEON BRICK BREAKER 1000 CHAMPION" in src)
     strings = open(f"{ROOT}/app/src/main/res/values/strings.xml", encoding="utf-8").read()
-    check("app_name is NEON BREAKER 1000", '<string name="app_name">NEON BREAKER 1000</string>' in strings)
+    check("app_name is NEON BRICK BREAKER 1000", '<string name="app_name">NEON BRICK BREAKER 1000</string>' in strings)
     gradle = open(f"{ROOT}/app/build.gradle", encoding="utf-8").read()
     check("versionCode 9", re.search(r"versionCode 9\b", gradle) is not None)
     check('versionName "1.0.8"', 'versionName "1.0.8"' in gradle)
@@ -69,11 +69,11 @@ def main():
                          iaW: ra.width, ibW: rb.width, iaFs: parseFloat(getComputedStyle(ia).fontSize),
                          ibFs: parseFloat(getComputedStyle(ib).fontSize) };
             }""")
-            check(f"[{w}x{h}] intro logo reads NEON BREAKER 1000", fit["text"] == "NEON BREAKER 1000", fit["text"])
+            check(f"[{w}x{h}] intro logo reads NEON BRICK BREAKER 1000", fit["text"] == "NEON BRICK BREAKER 1000", fit["text"])
             check(f"[{w}x{h}] intro logo inside viewport", fit["left"] >= 8 and fit["right"] <= w - 8,
                   f"x {fit['left']:.1f}..{fit['right']:.1f} / {w}")
             check(f"[{w}x{h}] no horizontal page overflow", fit["scrollW"] <= w, fit["scrollW"])
-            check(f"[{w}x{h}] logo two lines, 1000 larger than NEON BREAKER", fit["ibFs"] > fit["iaFs"],
+            check(f"[{w}x{h}] logo two lines, 1000 larger than NEON BRICK BREAKER", fit["ibFs"] > fit["iaFs"],
                   f"ia {fit['iaFs']}px / ib {fit['ibFs']}px")
             ctx.close()
 
@@ -85,7 +85,7 @@ def main():
         pg.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
         pg.goto(URL, wait_until="load")
 
-        # intro is up: logo reads NEON BREAKER / 1000
+        # intro is up: logo reads NEON BRICK BREAKER / 1000
         pg.wait_for_timeout(1400)
         intro = pg.evaluate("""() => ({
             active: window.__brickIntro.active(),
@@ -94,9 +94,9 @@ def main():
             docTitle: document.title,
         })""")
         check("intro active at 1.4s", intro["active"] is True, intro)
-        check("intro logo NEON BREAKER 1000", intro["logo"] == "NEON BREAKER 1000", intro["logo"])
+        check("intro logo NEON BRICK BREAKER 1000", intro["logo"] == "NEON BRICK BREAKER 1000", intro["logo"])
         check("intro signature ChaeYul Studio", intro["sub"] == "ChaeYul Studio", intro["sub"])
-        check("document.title NEON BREAKER 1000", intro["docTitle"] == "NEON BREAKER 1000", intro["docTitle"])
+        check("document.title NEON BRICK BREAKER 1000", intro["docTitle"] == "NEON BRICK BREAKER 1000", intro["docTitle"])
         pg.screenshot(path=os.path.join(OUT, "intro_logo_390.png"))
 
         # let the intro finish on its own
@@ -107,7 +107,7 @@ def main():
             shown: !document.getElementById('overlayModal').classList.contains('hidden'),
             primary: document.querySelector('#overlayModal button') ? document.querySelector('#overlayModal button').innerText.trim() : '',
         })""")
-        check("menu title NEON BREAKER 1000", menu["title"] == "NEON BREAKER 1000", menu["title"])
+        check("menu title NEON BRICK BREAKER 1000", menu["title"] == "NEON BRICK BREAKER 1000", menu["title"])
         check("menu visible after intro", menu["shown"] is True)
         pg.screenshot(path=os.path.join(OUT, "menu.png"))
 
@@ -136,7 +136,7 @@ def main():
         pg.evaluate("() => { if (typeof showGrandFinale === 'function') showGrandFinale(0); }")
         pg.wait_for_timeout(300)
         fin = pg.evaluate("document.getElementById('finaleModal') ? document.getElementById('finaleModal').innerText : ''")
-        check("finale screen says NEON BREAKER CHAMPION", "NEON BREAKER CHAMPION" in fin, fin[:120])
+        check("finale screen says NEON BRICK BREAKER 1000 CHAMPION", "NEON BRICK BREAKER 1000 CHAMPION" in fin, fin[:120])
 
         check("zero console errors", not errors, errors[:3])
         b.close()
